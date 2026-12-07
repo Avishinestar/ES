@@ -57,6 +57,9 @@ let currentTrainee = {
 };
 let pendingTestConfig = null;
 
+const APP_VERSION = '1.1.3';
+const PWA_INSTALLED_KEY = 'pwa_installed';
+const PWA_INSTALLED_VERSION_KEY = 'pwa_installed_version';
 const QUESTIONS_PER_TEST = 25;
 const PASSING_PERCENTAGE = 40;
 const TEST_DURATION_MINUTES = 45;
@@ -137,13 +140,31 @@ document.addEventListener('DOMContentLoaded', async () => {
 // ==========================================
 let deferredInstallPrompt = null;
 let pwaPromptShown = false;
+let latestAppVersion = APP_VERSION;
+let swRegistration = null;
+let swUpdateWaiting = false;
+let pwaModalMode = 'install'; // 'install' | 'update'
+let pendingTestAfterPwa = null;
 
 // Register Service Worker
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js')
             .then(reg => {
+                swRegistration = reg;
                 console.log('PWA ServiceWorker registered with scope:', reg.scope);
+                if (reg.waiting) {
+                    swUpdateWaiting = true;
+                }
+                reg.addEventListener('updatefound', () => {
+                    const newWorker = reg.installing;
+                    if (!newWorker) return;
+                    newWorker.addEventListener('statechange', () => {
+                        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                            swUpdateWaiting = true;
+                        }
+                    });
+                });
             })
             .catch(err => {
                 console.warn('PWA ServiceWorker registration failed:', err);
@@ -151,12 +172,71 @@ if ('serviceWorker' in navigator) {
     });
 }
 
+function isStandaloneMode() {
+    return window.matchMedia('(display-mode: standalone)').matches ||
+           window.navigator.standalone === true ||
+           (document.referrer && document.referrer.includes('android-app://'));
+}
+
 function isAppInstalledOrStandalone() {
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
-                         window.navigator.standalone === true ||
-                         (document.referrer && document.referrer.includes('android-app://'));
-    const isLocallyMarked = localStorage.getItem('pwa_installed') === 'true';
+    const isStandalone = isStandaloneMode();
+    if (isStandalone) {
+        localStorage.setItem(PWA_INSTALLED_KEY, 'true');
+        if (!localStorage.getItem(PWA_INSTALLED_VERSION_KEY)) {
+            localStorage.setItem(PWA_INSTALLED_VERSION_KEY, APP_VERSION);
+        }
+    }
+    const isLocallyMarked = localStorage.getItem(PWA_INSTALLED_KEY) === 'true';
     return isStandalone || isLocallyMarked;
+}
+
+function getInstalledAppVersion() {
+    return localStorage.getItem(PWA_INSTALLED_VERSION_KEY) || APP_VERSION;
+}
+
+async function fetchLatestAppVersion() {
+    try {
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), 1200) : null;
+        const res = await fetch(`./version.json?t=${Date.now()}`, {
+            cache: 'no-store',
+            signal: controller ? controller.signal : undefined
+        });
+        if (timer) clearTimeout(timer);
+        if (res && res.ok) {
+            const data = await res.json();
+            if (data && data.version) {
+                latestAppVersion = String(data.version).trim();
+            }
+        }
+    } catch (e) {
+        // Offline or fetch unavailable: fall back to current APP_VERSION
+    }
+    return latestAppVersion;
+}
+
+async function detectBrowserInstalledApps() {
+    if ('getInstalledRelatedApps' in navigator) {
+        try {
+            const relatedApps = await navigator.getInstalledRelatedApps();
+            if (relatedApps && relatedApps.length > 0) {
+                localStorage.setItem(PWA_INSTALLED_KEY, 'true');
+                if (!localStorage.getItem(PWA_INSTALLED_VERSION_KEY)) {
+                    localStorage.setItem(PWA_INSTALLED_VERSION_KEY, APP_VERSION);
+                }
+                return true;
+            }
+        } catch (e) {
+            // ignore if unsupported
+        }
+    }
+    return false;
+}
+
+function isLatestVersionInstalled() {
+    if (!isAppInstalledOrStandalone()) return false;
+    if (swUpdateWaiting) return false;
+    return APP_VERSION === latestAppVersion && getInstalledAppVersion() === latestAppVersion;
 }
 
 function isIOS() {
@@ -175,13 +255,22 @@ function hideAllInstallPrompts() {
     }
 }
 
+function continuePendingTestAfterPwa() {
+    const next = pendingTestAfterPwa;
+    pendingTestAfterPwa = null;
+    if (next) {
+        openTraineeModalDirect(next.moduleKey, next.partIndex, next.titleMr, next.titleEn, next.mode);
+    }
+}
+
 // Media query listener to detect when user launches/switches to standalone display mode
 if (window.matchMedia) {
     const mqStandalone = window.matchMedia('(display-mode: standalone)');
     if (mqStandalone.addEventListener) {
         mqStandalone.addEventListener('change', (e) => {
             if (e.matches) {
-                localStorage.setItem('pwa_installed', 'true');
+                localStorage.setItem(PWA_INSTALLED_KEY, 'true');
+                localStorage.setItem(PWA_INSTALLED_VERSION_KEY, APP_VERSION);
                 hideAllInstallPrompts();
             }
         });
@@ -192,111 +281,122 @@ if (window.matchMedia) {
 window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
-    
-    // If already installed, never show button or prompt
-    if (isAppInstalledOrStandalone()) {
+
+    // If already installed with latest version, ignore prompts
+    if (isLatestVersionInstalled()) {
         hideAllInstallPrompts();
         return;
     }
 
-    // Unhide the header install button ONLY if browser explicitly confirms app is NOT installed
-    const headerInstallBtn = document.getElementById('pwa-header-install-btn');
-    if (headerInstallBtn) {
-        headerInstallBtn.classList.remove('hidden');
-        headerInstallBtn.classList.add('visible');
-        headerInstallBtn.style.setProperty('display', 'inline-flex', 'important');
-    }
-
-    // Auto-prompt on opening if not previously dismissed or shown
-    const dismissed = sessionStorage.getItem('pwa_prompt_dismissed');
-    if (!dismissed && !pwaPromptShown) {
-        setTimeout(() => {
-            if (!isAppInstalledOrStandalone() && deferredInstallPrompt) {
-                openPwaInstallPrompt();
-            }
-        }, 1200);
-    }
-});
-
-// Detect when PWA has been installed
-window.addEventListener('appinstalled', () => {
-    console.log('PWA installed successfully');
-    localStorage.setItem('pwa_installed', 'true');
-    deferredInstallPrompt = null;
-    hideAllInstallPrompts();
-    closePwaModal();
-});
-
-async function checkPwaInstallOnLoad() {
-    // If standalone or previously installed, hide all prompts immediately
-    if (isAppInstalledOrStandalone()) {
-        hideAllInstallPrompts();
-        return;
-    }
-
-    // Check with modern browser API if app is already installed
-    if ('getInstalledRelatedApps' in navigator) {
-        try {
-            const relatedApps = await navigator.getInstalledRelatedApps();
-            if (relatedApps && relatedApps.length > 0) {
-                localStorage.setItem('pwa_installed', 'true');
-                hideAllInstallPrompts();
-                return;
-            }
-        } catch (e) {
-            // ignore if unsupported
-        }
-    }
-
-    // NOTE: On Chrome / Chromium, if the app is already installed,
-    // beforeinstallprompt will NOT fire. So we deliberately keep headerInstallBtn hidden!
-
-    // If on iOS Safari (where beforeinstallprompt doesn't exist):
-    if (isIOS() && !isAppInstalledOrStandalone()) {
+    // Show header install pill when running in browser and not installed
+    if (!isAppInstalledOrStandalone()) {
         const headerInstallBtn = document.getElementById('pwa-header-install-btn');
         if (headerInstallBtn) {
             headerInstallBtn.classList.remove('hidden');
             headerInstallBtn.classList.add('visible');
             headerInstallBtn.style.setProperty('display', 'inline-flex', 'important');
         }
+    }
+});
 
-        const dismissed = sessionStorage.getItem('pwa_prompt_dismissed');
-        if (!dismissed && !pwaPromptShown) {
-            setTimeout(() => {
-                if (!isAppInstalledOrStandalone()) {
-                    openPwaInstallPrompt();
-                }
-            }, 1500);
+// Detect when PWA has been installed
+window.addEventListener('appinstalled', () => {
+    console.log('PWA installed successfully');
+    localStorage.setItem(PWA_INSTALLED_KEY, 'true');
+    localStorage.setItem(PWA_INSTALLED_VERSION_KEY, APP_VERSION);
+    deferredInstallPrompt = null;
+    hideAllInstallPrompts();
+    closePwaModal(true);
+});
+
+async function checkPwaInstallOnLoad() {
+    await Promise.all([fetchLatestAppVersion(), detectBrowserInstalledApps()]);
+
+    // If installed and already on latest version, hide all prompts and ignore
+    if (isLatestVersionInstalled()) {
+        hideAllInstallPrompts();
+        return;
+    }
+
+    const headerInstallBtn = document.getElementById('pwa-header-install-btn');
+    if (isAppInstalledOrStandalone()) {
+        // Older version installed -> update header button label to Update
+        if (headerInstallBtn) {
+            headerInstallBtn.innerHTML = `<span>🔄</span> अपडेट करा (Update v${escapeHtml(latestAppVersion)})`;
+            headerInstallBtn.classList.remove('hidden');
+            headerInstallBtn.classList.add('visible');
+            headerInstallBtn.style.setProperty('display', 'inline-flex', 'important');
+            headerInstallBtn.onclick = () => openPwaInstallPrompt('update');
         }
+        return;
+    }
+
+    // Not installed: show quick install button on header (and prompt when user selects a test)
+    if (isIOS() && headerInstallBtn) {
+        headerInstallBtn.classList.remove('hidden');
+        headerInstallBtn.classList.add('visible');
+        headerInstallBtn.style.setProperty('display', 'inline-flex', 'important');
     }
 }
 
-function openPwaInstallPrompt() {
-    if (isAppInstalledOrStandalone()) {
+function openPwaInstallPrompt(mode = 'install') {
+    if (mode === 'install' && isLatestVersionInstalled()) {
         hideAllInstallPrompts();
+        continuePendingTestAfterPwa();
         return;
     }
 
-    // If not iOS and no install prompt event is captured, it is already installed or unsupported
-    if (!isIOS() && !deferredInstallPrompt) {
-        hideAllInstallPrompts();
-        return;
-    }
-
+    pwaModalMode = mode;
     pwaPromptShown = true;
     const modal = document.getElementById('pwa-modal-overlay');
+    const titleEl = document.getElementById('pwa-modal-title');
+    const versionBadge = document.getElementById('pwa-version-badge');
     const iosBox = document.getElementById('pwa-ios-instructions');
+    const manualSteps = document.getElementById('pwa-manual-steps');
     const installBtn = document.getElementById('pwa-confirm-install-btn');
+    const alreadyBtn = document.getElementById('pwa-already-installed-btn');
+    const laterBtn = document.getElementById('pwa-later-btn');
 
-    if (isIOS()) {
-        if (iosBox) iosBox.classList.remove('hidden');
-        if (installBtn) {
-            installBtn.innerHTML = '<span>➕</span> होम स्क्रीनवर जोडा (Add to Home Screen)';
+    if (mode === 'update') {
+        if (titleEl) titleEl.textContent = '🔄 नवीन आवृत्ती उपलब्ध / Update Available';
+        if (versionBadge) {
+            versionBadge.textContent = `Installed: v${getInstalledAppVersion()} ➔ Latest: v${latestAppVersion}`;
+            versionBadge.classList.remove('hidden');
         }
-    } else {
         if (iosBox) iosBox.classList.add('hidden');
-        if (installBtn) {
-            installBtn.innerHTML = '<span>📥</span> ॲप इन्स्टॉल करा (Install Now)';
+        if (installBtn) installBtn.innerHTML = `<span>🔄</span> आता अपडेट करा (Update to v${escapeHtml(latestAppVersion)})`;
+        if (alreadyBtn) alreadyBtn.style.display = 'none';
+        if (laterBtn) laterBtn.textContent = 'नंतर करा / चाचणी सुरू ठेवा (Later)';
+    } else {
+        if (titleEl) titleEl.textContent = '📲 ॲप इन्स्टॉल करा / Install App';
+        if (versionBadge) {
+            versionBadge.textContent = `आवृत्ती (Latest Version): v${latestAppVersion}`;
+            versionBadge.classList.remove('hidden');
+        }
+        if (alreadyBtn) alreadyBtn.style.display = '';
+        if (laterBtn) laterBtn.textContent = 'नंतर करा / ब्राउझरमध्ये सुरू ठेवा (Later)';
+
+        if (isIOS()) {
+            if (iosBox) iosBox.classList.remove('hidden');
+            if (manualSteps) {
+                manualSteps.innerHTML = `
+                    <li>ब्राउझरच्या तळाशी असलेल्या शेअर बटनावर <strong>'Share 📤'</strong> टॅप करा.</li>
+                    <li>खाली स्क्रोल करून <strong>'Add to Home Screen ➕'</strong> निवडा.</li>
+                `;
+            }
+            if (installBtn) installBtn.innerHTML = '<span>➕</span> होम स्क्रीनवर जोडा (Add to Home Screen)';
+        } else if (!deferredInstallPrompt) {
+            if (iosBox) iosBox.classList.remove('hidden');
+            if (manualSteps) {
+                manualSteps.innerHTML = `
+                    <li>ब्राउझर मेनू (<strong>⋮</strong>) किंवा अ‍ॅड्रेस बारमधील <strong>Install ITItest</strong> आयकॉनवर क्लिक करा.</li>
+                    <li>अथवा <strong>Add to Home screen / Install app</strong> निवडा.</li>
+                `;
+            }
+            if (installBtn) installBtn.innerHTML = '<span>📥</span> ॲप इन्स्टॉल करा (Install Now)';
+        } else {
+            if (iosBox) iosBox.classList.add('hidden');
+            if (installBtn) installBtn.innerHTML = '<span>📥</span> ॲप इन्स्टॉल करा (Install Now)';
         }
     }
 
@@ -314,8 +414,21 @@ function openPwaInstallPrompt() {
     }
 }
 
-function closePwaModal() {
+function closePwaModal(skipPending = false) {
     const modal = document.getElementById('pwa-modal-overlay');
+    if (pwaModalMode === 'update') {
+        sessionStorage.setItem('pwa_update_dismissed', 'true');
+    } else {
+        sessionStorage.setItem('pwa_prompt_dismissed', 'true');
+    }
+
+    const finalize = () => {
+        if (modal) modal.classList.add('hidden');
+        if (!skipPending) {
+            continuePendingTestAfterPwa();
+        }
+    };
+
     if (modal) {
         if (window.gsap) {
             const card = modal.querySelector('.pwa-install-card');
@@ -323,46 +436,64 @@ function closePwaModal() {
                 gsap.to(card, {
                     scale: 0.9,
                     opacity: 0,
-                    duration: 0.25,
+                    duration: 0.22,
                     ease: 'power2.in',
-                    onComplete: () => {
-                        modal.classList.add('hidden');
-                    }
+                    onComplete: finalize
                 });
-            } else {
-                modal.classList.add('hidden');
+                return;
             }
-        } else {
-            modal.classList.add('hidden');
         }
     }
-    sessionStorage.setItem('pwa_prompt_dismissed', 'true');
+    finalize();
 }
 
 function markAsAlreadyInstalled() {
-    localStorage.setItem('pwa_installed', 'true');
+    localStorage.setItem(PWA_INSTALLED_KEY, 'true');
+    localStorage.setItem(PWA_INSTALLED_VERSION_KEY, APP_VERSION);
     hideAllInstallPrompts();
-    closePwaModal();
+    closePwaModal(false);
 }
 
 async function triggerPwaInstall() {
+    if (pwaModalMode === 'update') {
+        try {
+            if (swRegistration) {
+                await swRegistration.update();
+                if (swRegistration.waiting) {
+                    swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+                }
+            }
+            if ('caches' in window) {
+                const keys = await caches.keys();
+                await Promise.all(keys.map(k => k !== `ititest-v${latestAppVersion}` ? caches.delete(k) : Promise.resolve()));
+            }
+            localStorage.setItem(PWA_INSTALLED_KEY, 'true');
+            localStorage.setItem(PWA_INSTALLED_VERSION_KEY, latestAppVersion);
+        } catch (e) {
+            // ignore errors and reload
+        }
+        window.location.reload();
+        return;
+    }
+
     if (deferredInstallPrompt) {
         deferredInstallPrompt.prompt();
         const { outcome } = await deferredInstallPrompt.userChoice;
         console.log(`User response to install prompt: ${outcome}`);
-        if (outcome === 'accepted') {
-            localStorage.setItem('pwa_installed', 'true');
-            hideAllInstallPrompts();
-            closePwaModal();
-        }
         deferredInstallPrompt = null;
+        if (outcome === 'accepted') {
+            localStorage.setItem(PWA_INSTALLED_KEY, 'true');
+            localStorage.setItem(PWA_INSTALLED_VERSION_KEY, APP_VERSION);
+            hideAllInstallPrompts();
+            closePwaModal(false);
+        } else {
+            sessionStorage.setItem('pwa_prompt_dismissed', 'true');
+            closePwaModal(false);
+        }
     } else if (isIOS()) {
-        alert("iPhone/iPad वर इन्स्टॉल करण्यासाठी:\nब्राउझरच्या तळाशी असलेल्या 'Share 📤' बटनावर टॅप करा आणि 'Add to Home Screen ➕' निवडा.");
+        showExamToast("📱 खालील Share 📤 → Add to Home Screen ➕ स्टेप्स वापरा किंवा Later वर क्लिक करा.");
     } else {
-        // App is either already installed or user installed through browser omnibox
-        localStorage.setItem('pwa_installed', 'true');
-        hideAllInstallPrompts();
-        closePwaModal();
+        showExamToast("ℹ️ ब्राउझर मेनू (⋮) मधून Install App निवडा किंवा Later वर क्लिक करून चाचणी द्या.");
     }
 }
 
@@ -693,8 +824,40 @@ function createModuleCard(moduleKey, partIndex, titleMr, titleEn, count, partLab
     grid.appendChild(card);
 }
 
-// Trainee Modal Management
-function promptTraineeModal(moduleKey, partIndex = 0, titleMr = '', titleEn = '', mode = currentTestMode) {
+// Trainee Modal Management with Install & Version Check on Test Selection
+async function promptTraineeModal(moduleKey, partIndex = 0, titleMr = '', titleEn = '', mode = currentTestMode) {
+    if (getAttemptsCount(moduleKey, partIndex, mode) >= MAX_ATTEMPTS_PER_TEST) {
+        showAttemptLimitModal(titleMr || moduleKey);
+        return;
+    }
+
+    // Check installed status & live latest version when user selects a test
+    await Promise.all([fetchLatestAppVersion(), detectBrowserInstalledApps()]);
+
+    if (isLatestVersionInstalled()) {
+        // Already installed and up-to-date -> ignore install/update prompt
+        openTraineeModalDirect(moduleKey, partIndex, titleMr, titleEn, mode);
+        return;
+    }
+
+    if (isAppInstalledOrStandalone()) {
+        // Installed, but older version or waiting SW detected
+        if (!sessionStorage.getItem('pwa_update_dismissed')) {
+            pendingTestAfterPwa = { moduleKey, partIndex, titleMr, titleEn, mode };
+            openPwaInstallPrompt('update');
+            return;
+        }
+    } else if (!sessionStorage.getItem('pwa_prompt_dismissed')) {
+        // Running via web link and not installed yet -> ask user to install app on selecting test
+        pendingTestAfterPwa = { moduleKey, partIndex, titleMr, titleEn, mode };
+        openPwaInstallPrompt('install');
+        return;
+    }
+
+    openTraineeModalDirect(moduleKey, partIndex, titleMr, titleEn, mode);
+}
+
+function openTraineeModalDirect(moduleKey, partIndex = 0, titleMr = '', titleEn = '', mode = currentTestMode) {
     if (getAttemptsCount(moduleKey, partIndex, mode) >= MAX_ATTEMPTS_PER_TEST) {
         showAttemptLimitModal(titleMr || moduleKey);
         return;

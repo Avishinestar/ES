@@ -165,8 +165,9 @@
                     <img src="icon-192.png" alt="ITItest App Icon" class="pwa-app-icon">
                     <span class="pwa-badge-pulse"></span>
                 </div>
-                <h2>📲 ॲप इन्स्टॉल करा / Install App</h2>
-                <p class="pwa-desc">ITItest - ITI Employability Skills &amp; COPA Trade | मराठी &amp; English</p>
+                <h2 id="pwa-modal-title">📲 ॲप इन्स्टॉल करा / Install App</h2>
+                <p id="pwa-modal-subtitle" class="pwa-desc">ITItest - ITI Employability Skills &amp; COPA Trade | मराठी &amp; English</p>
+                <p id="pwa-version-badge" class="modal-test-info hidden" style="margin-top:0.5rem;"></p>
             </div>
             
             <div class="pwa-features-list">
@@ -193,10 +194,10 @@
                 </div>
             </div>
 
-            <!-- iOS Safari Specific Instructions -->
+            <!-- Manual Browser Install Instructions (iOS Safari / Desktop fallback) -->
             <div id="pwa-ios-instructions" class="pwa-ios-box hidden">
-                <p><strong>📱 iPhone / iPad वर कसे इन्स्टॉल करावे:</strong></p>
-                <ol>
+                <p><strong>📱 मोबाईल / ब्राउझरवर कसे इन्स्टॉल करावे:</strong></p>
+                <ol id="pwa-manual-steps">
                     <li>ब्राउझरच्या तळाशी असलेल्या शेअर बटनावर <strong>'Share 📤'</strong> टॅप करा.</li>
                     <li>खाली स्क्रोल करून <strong>'Add to Home Screen ➕'</strong> निवडा.</li>
                 </ol>
@@ -206,11 +207,11 @@
                 <button id="pwa-confirm-install-btn" class="btn btn-download-pdf" onclick="triggerPwaInstall()">
                     <span>📥</span> ॲप इन्स्टॉल करा (Install Now)
                 </button>
-                <button type="button" class="btn btn-secondary" onclick="markAsAlreadyInstalled()">
+                <button id="pwa-already-installed-btn" type="button" class="btn btn-secondary" onclick="markAsAlreadyInstalled()">
                     ✅ आधीच इन्स्टॉल केले आहे (Already Installed)
                 </button>
-                <button type="button" class="btn btn-secondary" style="opacity: 0.8; font-size: 0.85rem;" onclick="closePwaModal()">
-                    नंतर करा (Later)
+                <button id="pwa-later-btn" type="button" class="btn btn-secondary" style="opacity: 0.85; font-size: 0.85rem;" onclick="closePwaModal()">
+                    नंतर करा / ब्राउझरमध्ये सुरू ठेवा (Later)
                 </button>
             </div>
         </div>

@@ -1,5 +1,5 @@
 // Service Worker for ITItest PWA
-const CACHE_NAME = 'ititest-v1.1.2';
+const CACHE_NAME = 'ititest-v1.1.3';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -45,9 +45,21 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 // Fetch: Network first with Cache fallback for freshness & offline support
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+
+  // Always check version.json live against the server without returning stale cached version
+  if (event.request.url.includes('version.json')) {
+    event.respondWith(fetch(event.request, { cache: 'no-store' }));
+    return;
+  }
 
   event.respondWith(
     fetch(event.request)
