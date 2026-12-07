@@ -89,7 +89,7 @@ npx serve .
 2. Under **Build and deployment > Branch**, select `main` and `/ (root)`.
 3. Click **Save**.
 4. Your PWA will be live at:
-   👉 **https://avishinestar.github.io/es/**
+   👉 **https://avishinestar.github.io/ES/**
 
 ---
 
