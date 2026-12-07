@@ -1,4 +1,4 @@
-# Online MCQ - ITI Employability Skills (रोजगार कौशल्ये) 🎯📱
+# ITItest - ITI Employability Skills & COPA Online Exam 🎯📱
 
 > **A Bilingual (Marathi & English) Progressive Web Application (PWA) for ITI Employability Skills MCQ Practice & Examination.**
 

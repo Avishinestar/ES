@@ -1,9 +1,14 @@
-// script.js - Bilingual Online MCQ Engine (मराठी & English) with Trainee Profile & 45-Min Timer
+// script.js - ITItest Bilingual Online MCQ Engine (मराठी & English) with Trainee Profile, Proctoring & 45-Min Timer
 
 // State
 let allModules = {};
 let modulesMeta = {};
+let currentTrade = 'es'; // 'es' | 'copa'
+let currentTestMode = 'part'; // 'part' | 'chapter'
+let currentTestModeSnapshot = 'part';
+let tradeDataCache = {}; // { es: { modules, meta }, copa: { modules, meta } }
 let currentModuleKey = null;
+let currentPartIndex = 0;
 let currentQuestions = [];
 let userAnswers = {}; // map index -> selectedOptionIndex (0, 1, 2, 3)
 let currentQuestionIndex = 0;
@@ -11,6 +16,38 @@ let timerInterval;
 let displayLanguage = 'both'; // 'both', 'mr', 'en'
 let currentView = 'modules'; // 'modules', 'test', 'result'
 let lastCompletedReview = null;
+
+const TRADE_CONFIGS = {
+    es: {
+        id: 'es',
+        labelEn: 'Employability Skills (1st Year CTS)',
+        labelMr: 'रोजगार कौशल्ये (Employability Skills)',
+        subtitleMr: 'रोजगार कौशल्ये प्रश्नसंच (Employability Skills) — निमी व डीजीटी अभ्यासक्रमानुसार',
+        questionsFile: 'questions.json',
+        metaFile: 'modules_meta.json'
+    },
+    copa: {
+        id: 'copa',
+        labelEn: 'COPA Trade (Master Question Bank)',
+        labelMr: 'कोपा ट्रेड (COPA Trade)',
+        subtitleMr: 'कोपा ट्रेड प्रश्नसंच (COPA Trade) — निमी व डीजीटी अभ्यासक्रमानुसार',
+        questionsFile: 'copa_questions.json',
+        metaFile: 'copa_modules_meta.json'
+    }
+};
+
+// Exam Security & Attempt Tracking State
+let violationCount = 0;
+let violationLog = [];
+let proctoringArmed = false;
+let proctorArmTimer = null;
+let isTestTransitioning = false;
+let isWarningModalOpen = false;
+let isConfirmModalOpen = false;
+let lastViolationAt = 0;
+let fullscreenWasActive = false;
+let lastAutoSubmitReason = null; // null | 'timeout' | 'violations'
+let examToastTimer = null;
 
 // Trainee Profile State
 let currentTrainee = {
@@ -24,6 +61,11 @@ const QUESTIONS_PER_TEST = 25;
 const PASSING_PERCENTAGE = 40;
 const TEST_DURATION_MINUTES = 45;
 const TEST_DURATION_SECONDS = TEST_DURATION_MINUTES * 60; // 2700 seconds
+const MAX_VIOLATIONS = 3;
+const MAX_ATTEMPTS_PER_TEST = 1;
+const INSTRUCTOR_RESET_PIN = '2026';
+const ATTEMPTS_STORAGE_KEY = 'onlinemcq_attempts_v1';
+const HISTORY_STORAGE_KEY = 'onlinemcq_results_history_v1';
 
 // DOM Elements
 const moduleGrid = document.getElementById('module-grid');
@@ -39,33 +81,51 @@ function escapeHtml(str) {
         .replace(/'/g, '&#039;');
 }
 
+async function loadTradeData(tradeKey) {
+    const cfg = TRADE_CONFIGS[tradeKey] || TRADE_CONFIGS.es;
+    if (tradeDataCache[cfg.id]) {
+        return tradeDataCache[cfg.id];
+    }
+
+    const resQuestions = await fetch(cfg.questionsFile);
+    if (!resQuestions.ok) {
+        throw new Error(`${cfg.questionsFile} लोड करण्यास अयशस्वी (Failed to load ${cfg.questionsFile})`);
+    }
+    const modules = await resQuestions.json();
+
+    let meta = {};
+    try {
+        const resMeta = await fetch(cfg.metaFile);
+        if (resMeta.ok) {
+            meta = await resMeta.json();
+        }
+    } catch (e) {
+        console.log(`Using inline module headers for ${cfg.id}`);
+    }
+
+    tradeDataCache[cfg.id] = { modules, meta };
+    return tradeDataCache[cfg.id];
+}
+
 // Initialization
 document.addEventListener('DOMContentLoaded', async () => {
     try {
-        // Load questions data
-        const resQuestions = await fetch('questions.json');
-        if (!resQuestions.ok) throw new Error("questions.json लोड करण्यास अयशस्वी (Failed to load questions.json)");
-        allModules = await resQuestions.json();
-
-        // Load modules metadata if available
-        try {
-            const resMeta = await fetch('modules_meta.json');
-            if (resMeta.ok) {
-                modulesMeta = await resMeta.json();
-            }
-        } catch (e) {
-            console.log("Using inline module headers");
-        }
+        const data = await loadTradeData('es');
+        allModules = data.modules;
+        modulesMeta = data.meta;
 
         renderModules();
         initGSAPAmbientAnimations();
         checkPwaInstallOnLoad();
+
+        // Preload COPA bank in background for instant switching
+        loadTradeData('copa').catch(() => {});
     } catch (error) {
         if (moduleGrid) {
             moduleGrid.innerHTML = `
                 <div style="text-align:center; grid-column: 1/-1; padding: 2rem;">
-                    <p style="font-size: 1.2rem; color: #f87171;">प्रश्नसंच लोड करण्यात त्रुटी आली. कृपया questions.json फाईल तपासा.</p>
-                    <p style="font-size: 0.9em; color: var(--text-muted);">${error.message}</p>
+                    <p style="font-size: 1.2rem; color: #f87171;">प्रश्नसंच लोड करण्यात त्रुटी आली. कृपया प्रश्नसंच फाईल तपासा.</p>
+                    <p style="font-size: 0.9em; color: var(--text-muted);">${escapeHtml(error.message)}</p>
                 </div>`;
         }
         console.error(error);
@@ -338,26 +398,121 @@ function initGSAPAmbientAnimations() {
 
     // Header elements intro animation
     gsap.from('header .logo', {
-        y: -25,
+        y: -24,
         opacity: 0,
-        scale: 0.92,
+        scale: 0.9,
         duration: 0.75,
-        ease: 'back.out(1.7)'
+        ease: 'back.out(1.7)',
+        clearProps: 'transform,opacity'
+    });
+    gsap.from('header .tagline-text', {
+        y: 10,
+        opacity: 0,
+        letterSpacing: '3px',
+        duration: 0.85,
+        delay: 0.25,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity,letterSpacing'
+    });
+    gsap.fromTo('header .tagline-underline',
+        { scaleX: 0, opacity: 0 },
+        { scaleX: 1, opacity: 0.9, duration: 0.7, delay: 0.42, ease: 'power2.out' }
+    );
+    gsap.to('header .tagline-underline', {
+        opacity: 0.45,
+        scaleX: 0.88,
+        duration: 2.2,
+        delay: 1.2,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut'
     });
     gsap.from('header .subtitle', {
-        y: -15,
+        y: -12,
         opacity: 0,
         duration: 0.6,
-        delay: 0.18,
-        ease: 'power2.out'
+        delay: 0.35,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity'
     });
     gsap.from('.lang-selector-container', {
         y: 15,
         opacity: 0,
         duration: 0.6,
-        delay: 0.3,
-        ease: 'power2.out'
+        delay: 0.45,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity'
     });
+}
+
+function shuffleArray(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+}
+
+// Test Mode Switcher (Chapter-Wise Exam vs Part-Wise Bank)
+function setTestMode(mode) {
+    if (mode !== 'chapter' && mode !== 'part') return;
+    if (currentView === 'test') {
+        showExamToast('🚫 चाचणी सुरू असताना प्रकार बदलता येत नाही (Cannot switch mode during test)');
+        return;
+    }
+    currentTestMode = mode;
+    document.querySelectorAll('.mode-pill[data-mode]').forEach(btn => {
+        const isActive = btn.getAttribute('data-mode') === mode;
+        btn.classList.toggle('active', isActive);
+        if (isActive && window.gsap) {
+            gsap.fromTo(btn, { scale: 0.92 }, { scale: 1, duration: 0.25, ease: 'back.out(2)' });
+        }
+    });
+    if (currentView === 'modules') {
+        renderModules();
+    }
+}
+
+// Trade Switcher Function
+async function setTrade(tradeKey) {
+    if (!TRADE_CONFIGS[tradeKey]) return;
+    if (currentView === 'test') {
+        showExamToast('🚫 चाचणी सुरू असताना विषय बदलता येत नाही (Cannot switch trade during active test)');
+        return;
+    }
+    if (currentTrade === tradeKey && Object.keys(allModules).length > 0 && currentView === 'modules') {
+        return;
+    }
+
+    currentTrade = tradeKey;
+    document.querySelectorAll('.trade-pill[data-trade]').forEach(btn => {
+        const isActive = btn.getAttribute('data-trade') === tradeKey;
+        btn.classList.toggle('active', isActive);
+        if (isActive && window.gsap) {
+            gsap.fromTo(btn, { scale: 0.92 }, { scale: 1, duration: 0.25, ease: 'back.out(2)' });
+        }
+    });
+
+    const grid = document.getElementById('module-grid');
+    if (grid) {
+        grid.innerHTML = `<div class="loading-spinner">प्रश्नसंच लोड होत आहे... Loading Questions...</div>`;
+    }
+
+    try {
+        const data = await loadTradeData(tradeKey);
+        allModules = data.modules;
+        modulesMeta = data.meta;
+        renderModules();
+    } catch (error) {
+        if (grid) {
+            grid.innerHTML = `
+                <div style="text-align:center; grid-column: 1/-1; padding: 2rem;">
+                    <p style="font-size: 1.15rem; color: #f87171;">प्रश्नसंच लोड करण्यात त्रुटी आली.</p>
+                    <p style="font-size: 0.9em; color: var(--text-muted);">${escapeHtml(error.message)}</p>
+                </div>`;
+        }
+    }
 }
 
 // Language Switcher Function with GSAP feedback
@@ -365,7 +520,7 @@ function setLanguage(lang) {
     displayLanguage = lang;
     
     // Update active state on buttons
-    document.querySelectorAll('.lang-pill').forEach(btn => {
+    document.querySelectorAll('.lang-pill[data-lang]').forEach(btn => {
         const isActive = btn.getAttribute('data-lang') === lang;
         btn.classList.toggle('active', isActive);
         if (isActive && window.gsap) {
@@ -386,17 +541,37 @@ function setLanguage(lang) {
 // Module Rendering
 function renderModules() {
     currentView = 'modules';
+    const tradeCfg = TRADE_CONFIGS[currentTrade] || TRADE_CONFIGS.es;
+    const modeNoteText = currentTestMode === 'chapter'
+        ? 'प्रकरणनिहाय ऑनलाइन परीक्षा • ४५ मिनिटे • ऑनलाइन परीक्षा नियम लागू'
+        : 'संपूर्ण प्रश्नसंच भागनिहाय परीक्षा • ४५ मिनिटे • ऑनलाइन परीक्षा नियम लागू';
+
     const selectionSec = document.getElementById('module-selection');
     if (!selectionSec) {
         mainContainer.innerHTML = `
             <section id="module-selection">
                 <div class="section-heading">
                     <h1 id="page-title">मॉड्यूल निवडा / Select a Module</h1>
-                    <p class="section-sub">एकूण ५८० प्रश्नसंच (All 580 Questions Bank) — निमी व डीजीटी अभ्यासक्रमानुसार</p>
+                    <p id="page-subtitle-info" class="section-sub">${escapeHtml(tradeCfg.subtitleMr)}</p>
+                    <div id="test-mode-bar" class="mode-switcher-wrap">
+                        <div class="lang-pill-group">
+                            <button class="lang-pill mode-pill ${currentTestMode === 'part' ? 'active' : ''}" data-mode="part" onclick="setTestMode('part')">📚 भागनिहाय परीक्षा (Part-Wise Tests)</button>
+                            <button class="lang-pill mode-pill ${currentTestMode === 'chapter' ? 'active' : ''}" data-mode="chapter" onclick="setTestMode('chapter')">🎯 प्रकरणनिहाय परीक्षा (Chapter-Wise Exam)</button>
+                        </div>
+                        <p id="mode-helper-note" class="mode-note">${modeNoteText}</p>
+                    </div>
                 </div>
                 <div id="module-grid" class="grid-layout"></div>
             </section>
         `;
+    } else {
+        const subEl = document.getElementById('page-subtitle-info');
+        if (subEl) subEl.textContent = tradeCfg.subtitleMr;
+        const noteEl = document.getElementById('mode-helper-note');
+        if (noteEl) noteEl.textContent = modeNoteText;
+        document.querySelectorAll('.mode-pill[data-mode]').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-mode') === currentTestMode);
+        });
     }
     
     const grid = document.getElementById('module-grid');
@@ -408,22 +583,55 @@ function renderModules() {
     moduleKeys.forEach((modKey) => {
         const pool = allModules[modKey];
         const questionCount = pool.length;
-        const parts = Math.ceil(questionCount / QUESTIONS_PER_TEST);
-        
-        // Lookup Marathi name from first question or metadata
         const firstQ = pool[0] || {};
         const modTitleMr = (modulesMeta[modKey] && modulesMeta[modKey].name_mr) || firstQ.module_mr || modKey;
         const modTitleEn = modKey;
 
-        if (parts <= 1) {
-            createModuleCard(modTitleMr, modTitleEn, questionCount, null, () => promptTraineeModal(modKey, 0, modTitleMr, modTitleEn));
+        if (currentTestMode === 'chapter') {
+            const examCount = Math.min(questionCount, QUESTIONS_PER_TEST);
+            const chapterBadge = questionCount > QUESTIONS_PER_TEST
+                ? `प्रकरण परीक्षा (${examCount}/${questionCount} Qs)`
+                : 'प्रकरण परीक्षा (Chapter Exam)';
+            createModuleCard(
+                modKey,
+                0,
+                modTitleMr,
+                modTitleEn,
+                examCount,
+                chapterBadge,
+                () => promptTraineeModal(modKey, 0, `${modTitleMr} (Chapter Exam)`, `${modTitleEn} (Chapter Exam)`, 'chapter'),
+                'chapter'
+            );
         } else {
-            for (let i = 0; i < parts; i++) {
-                const start = i * QUESTIONS_PER_TEST;
-                const end = Math.min((i + 1) * QUESTIONS_PER_TEST, questionCount);
-                const count = end - start;
-                const partLabel = `भाग ${i + 1} (Part ${i + 1})`;
-                createModuleCard(modTitleMr, modTitleEn, count, partLabel, () => promptTraineeModal(modKey, i, `${modTitleMr} - ${partLabel}`, `${modTitleEn} - (Part ${i + 1})`));
+            const parts = Math.ceil(questionCount / QUESTIONS_PER_TEST);
+            if (parts <= 1) {
+                createModuleCard(
+                    modKey,
+                    0,
+                    modTitleMr,
+                    modTitleEn,
+                    questionCount,
+                    null,
+                    () => promptTraineeModal(modKey, 0, modTitleMr, modTitleEn, 'part'),
+                    'part'
+                );
+            } else {
+                for (let i = 0; i < parts; i++) {
+                    const start = i * QUESTIONS_PER_TEST;
+                    const end = Math.min((i + 1) * QUESTIONS_PER_TEST, questionCount);
+                    const count = end - start;
+                    const partLabel = `भाग ${i + 1} (Part ${i + 1})`;
+                    createModuleCard(
+                        modKey,
+                        i,
+                        modTitleMr,
+                        modTitleEn,
+                        count,
+                        partLabel,
+                        () => promptTraineeModal(modKey, i, `${modTitleMr} - ${partLabel}`, `${modTitleEn} - (Part ${i + 1})`, 'part'),
+                        'part'
+                    );
+                }
             }
         }
     });
@@ -442,23 +650,32 @@ function renderModules() {
     }
 }
 
-function createModuleCard(titleMr, titleEn, count, partLabel, onClickHandler) {
+function createModuleCard(moduleKey, partIndex, titleMr, titleEn, count, partLabel, onClickHandler, mode = currentTestMode) {
     const grid = document.getElementById('module-grid');
     const card = document.createElement('div');
-    card.className = 'module-card';
+    const attemptsUsed = getAttemptsCount(moduleKey, partIndex, mode);
+    const isLocked = attemptsUsed >= MAX_ATTEMPTS_PER_TEST;
+    card.className = `module-card${isLocked ? ' module-locked' : ''}`;
 
     let titleHtml = '';
+    const safeMr = escapeHtml(titleMr);
+    const safeEn = escapeHtml(titleEn);
+    const safePart = partLabel ? escapeHtml(partLabel) : '';
     if (displayLanguage === 'mr') {
-        titleHtml = `<div class="module-title-mr">${titleMr} ${partLabel ? `<span class="module-badge-tag">${partLabel}</span>` : ''}</div>`;
+        titleHtml = `<div class="module-title-mr">${safeMr} ${safePart ? `<span class="module-badge-tag">${safePart}</span>` : ''}</div>`;
     } else if (displayLanguage === 'en') {
-        titleHtml = `<div class="module-title-mr" style="font-family:'Outfit', sans-serif;">${titleEn} ${partLabel ? `<span class="module-badge-tag">${partLabel}</span>` : ''}</div>`;
+        titleHtml = `<div class="module-title-mr" style="font-family:'Outfit', sans-serif;">${safeEn} ${safePart ? `<span class="module-badge-tag">${safePart}</span>` : ''}</div>`;
     } else {
         // Both
         titleHtml = `
-            <div class="module-title-mr">${titleMr} ${partLabel ? `<span class="module-badge-tag">${partLabel}</span>` : ''}</div>
-            <div class="module-title-en">${titleEn}</div>
+            <div class="module-title-mr">${safeMr} ${safePart ? `<span class="module-badge-tag">${safePart}</span>` : ''}</div>
+            <div class="module-title-en">${safeEn}</div>
         `;
     }
+
+    const attemptBadgeHtml = isLocked
+        ? `<span class="module-attempt-badge locked">🔒 प्रयत्न पूर्ण (${attemptsUsed}/${MAX_ATTEMPTS_PER_TEST})</span>`
+        : `<span class="module-attempt-badge">प्रयत्न: ${attemptsUsed} / ${MAX_ATTEMPTS_PER_TEST}</span>`;
 
     card.innerHTML = `
         <div>
@@ -466,7 +683,10 @@ function createModuleCard(titleMr, titleEn, count, partLabel, onClickHandler) {
         </div>
         <div class="module-meta-row">
             <span class="module-count-badge">📝 ${count} प्रश्न | ⏱️ ४५ मि. (45 Mins)</span>
-            <span class="module-badge-tag">सुरु करा ➔</span>
+            <span class="module-badge-tag">${isLocked ? 'मर्यादा पूर्ण 🔒' : 'सुरु करा ➔'}</span>
+        </div>
+        <div class="module-attempt-row">
+            ${attemptBadgeHtml}
         </div>
     `;
     card.onclick = onClickHandler;
@@ -474,14 +694,20 @@ function createModuleCard(titleMr, titleEn, count, partLabel, onClickHandler) {
 }
 
 // Trainee Modal Management
-function promptTraineeModal(moduleKey, partIndex = 0, titleMr = '', titleEn = '') {
-    pendingTestConfig = { moduleKey, partIndex, titleMr, titleEn };
+function promptTraineeModal(moduleKey, partIndex = 0, titleMr = '', titleEn = '', mode = currentTestMode) {
+    if (getAttemptsCount(moduleKey, partIndex, mode) >= MAX_ATTEMPTS_PER_TEST) {
+        showAttemptLimitModal(titleMr || moduleKey);
+        return;
+    }
+
+    pendingTestConfig = { moduleKey, partIndex, titleMr, titleEn, mode };
     
     const overlay = document.getElementById('trainee-modal-overlay');
     const infoEl = document.getElementById('modal-test-info');
     const nameInput = document.getElementById('trainee-name');
     const tradeInput = document.getElementById('trainee-trade');
     const itiInput = document.getElementById('trainee-iti');
+    const rulesAgreeEl = document.getElementById('rules-agree-checkbox');
     const traineeForm = document.getElementById('trainee-form');
 
     if (infoEl) {
@@ -493,6 +719,7 @@ function promptTraineeModal(moduleKey, partIndex = 0, titleMr = '', titleEn = ''
     if (nameInput) nameInput.value = '';
     if (tradeInput) tradeInput.value = '';
     if (itiInput) itiInput.value = '';
+    if (rulesAgreeEl) rulesAgreeEl.checked = false;
 
     if (overlay) {
         overlay.classList.remove('hidden');
@@ -559,13 +786,20 @@ function handleTraineeSubmit(event) {
     const nameInput = document.getElementById('trainee-name');
     const tradeInput = document.getElementById('trainee-trade');
     const itiInput = document.getElementById('trainee-iti');
+    const rulesAgreeEl = document.getElementById('rules-agree-checkbox');
 
     const name = nameInput ? nameInput.value.trim() : '';
     const trade = tradeInput ? tradeInput.value.trim() : '';
     const iti = itiInput ? itiInput.value.trim() : '';
 
     if (!name || !trade || !iti) {
-        alert("कृपया सर्व माहिती भरा (Please fill all fields: Name, Trade, and ITI)");
+        showExamToast("कृपया सर्व माहिती भरा (Please fill Name, Trade, and ITI)");
+        return;
+    }
+
+    if (rulesAgreeEl && !rulesAgreeEl.checked) {
+        showExamToast("कृपया ऑनलाइन परीक्षा नियम मान्य करा (Please agree to the Online Test Rules)");
+        rulesAgreeEl.focus();
         return;
     }
 
@@ -579,6 +813,11 @@ function handleTraineeSubmit(event) {
     const overlay = document.getElementById('trainee-modal-overlay');
     const modalCard = overlay ? overlay.querySelector('.modal-card') : null;
     pendingTestConfig = null;
+
+    // Request fullscreen synchronously inside the form submit user gesture
+    if (config) {
+        requestAppFullscreen();
+    }
 
     if (window.gsap && overlay && modalCard) {
         gsap.to(modalCard, {
@@ -596,34 +835,51 @@ function handleTraineeSubmit(event) {
                 overlay.classList.add('hidden');
                 gsap.set([overlay, modalCard], { clearProps: 'all' });
                 if (config) {
-                    startTest(config.moduleKey, config.partIndex);
+                    startTest(config.moduleKey, config.partIndex, config.mode || currentTestMode);
                 }
             }
         });
     } else {
         if (overlay) overlay.classList.add('hidden');
         if (config) {
-            startTest(config.moduleKey, config.partIndex);
+            startTest(config.moduleKey, config.partIndex, config.mode || currentTestMode);
         }
     }
 }
 
 // Start Test
-function startTest(moduleKey, partIndex = 0) {
+function startTest(moduleKey, partIndex = 0, mode = currentTestMode) {
+    if (getAttemptsCount(moduleKey, partIndex, mode) >= MAX_ATTEMPTS_PER_TEST) {
+        const modTitleMr = (modulesMeta[moduleKey] && modulesMeta[moduleKey].name_mr) || moduleKey;
+        showAttemptLimitModal(modTitleMr);
+        return;
+    }
+
     currentView = 'test';
     currentModuleKey = moduleKey;
+    currentPartIndex = partIndex;
+    currentTestModeSnapshot = mode;
     const pool = allModules[moduleKey];
 
-    const startIndex = partIndex * QUESTIONS_PER_TEST;
-    const endIndex = Math.min(startIndex + QUESTIONS_PER_TEST, pool.length);
-    const selectedQuestions = pool.slice(startIndex, endIndex);
+    if (mode === 'chapter') {
+        currentQuestions = shuffleArray(pool).slice(0, Math.min(QUESTIONS_PER_TEST, pool.length));
+    } else {
+        const startIndex = partIndex * QUESTIONS_PER_TEST;
+        const endIndex = Math.min(startIndex + QUESTIONS_PER_TEST, pool.length);
+        const selectedQuestions = pool.slice(startIndex, endIndex);
+        currentQuestions = shuffleArray(selectedQuestions);
+    }
 
-    // Shuffle for practice test
-    currentQuestions = [...selectedQuestions].sort(() => 0.5 - Math.random());
     userAnswers = {};
     currentQuestionIndex = 0;
+    violationCount = 0;
+    violationLog = [];
+    lastAutoSubmitReason = null;
+    isTestTransitioning = false;
 
+    recordAttemptStart(moduleKey, partIndex, mode);
     renderTestInterface();
+    enableExamSecurity();
 }
 
 function renderTestInterface() {
@@ -642,8 +898,11 @@ function renderTestInterface() {
             </div>
 
             <div class="test-header-bar">
-                <button class="btn btn-secondary" onclick="exitTestToModules()">⬅ बाहेर पडा / Exit</button>
-                <div class="timer" id="timer">⏱ 45:00</div>
+                <button class="btn btn-secondary" onclick="requestExitConfirmation()">⬅ बाहेर पडा / Exit</button>
+                <div class="test-header-right">
+                    <div class="violation-pill" id="violation-counter" title="Tab-switch / Fullscreen violations">⚠️ 0 / ${MAX_VIOLATIONS}</div>
+                    <div class="timer" id="timer">⏱ 45:00</div>
+                </div>
             </div>
             
             <div id="question-area">
@@ -669,7 +928,10 @@ function renderTestInterface() {
 }
 
 function exitTestToModules() {
+    isTestTransitioning = true;
     if (timerInterval) clearInterval(timerInterval);
+    disableExamSecurity();
+    exitAppFullscreen();
     if (window.gsap) {
         gsap.to('.test-container', {
             opacity: 0,
@@ -693,8 +955,8 @@ function showQuestion(index, animate = true) {
 
     // Build question text based on language mode
     let questionTextHtml = '';
-    const qMr = q.question_mr || q.question;
-    const qEn = q.question || '';
+    const qMr = escapeHtml(q.question_mr || q.question);
+    const qEn = escapeHtml(q.question || '');
 
     if (displayLanguage === 'mr') {
         questionTextHtml = `<div class="question-text-mr">${index + 1}. ${qMr}</div>`;
@@ -710,8 +972,10 @@ function showQuestion(index, animate = true) {
 
     // Build options
     const optLetters = ['A', 'B', 'C', 'D'];
-    const optionsHtml = q.options.map((optEn, i) => {
-        const optMr = (q.options_mr && q.options_mr[i]) ? q.options_mr[i] : optEn;
+    const optionsHtml = q.options.map((rawOptEn, i) => {
+        const rawOptMr = (q.options_mr && q.options_mr[i]) ? q.options_mr[i] : rawOptEn;
+        const optEn = escapeHtml(rawOptEn);
+        const optMr = escapeHtml(rawOptMr);
         const isSelected = userAnswers[index] === i;
         
         let optTextHtml = '';
@@ -737,8 +1001,8 @@ function showQuestion(index, animate = true) {
     }).join('');
 
     const lessonBadge = q.lesson_mr 
-        ? `<div class="lesson-badge">📖 ${q.lesson_mr}</div>` 
-        : (q.lesson ? `<div class="lesson-badge">📖 ${q.lesson}</div>` : '');
+        ? `<div class="lesson-badge">📖 ${escapeHtml(q.lesson_mr)}</div>` 
+        : (q.lesson ? `<div class="lesson-badge">📖 ${escapeHtml(q.lesson)}</div>` : '');
 
     questionArea.innerHTML = `
         <div class="question-card">
@@ -758,7 +1022,7 @@ function showQuestion(index, animate = true) {
     if (nextBtn) {
         if (index === currentQuestions.length - 1) {
             nextBtn.textContent = 'चाचणी सबमिट करा (Submit Test)';
-            nextBtn.onclick = submitTest;
+            nextBtn.onclick = requestSubmitConfirmation;
         } else {
             nextBtn.textContent = 'पुढील (Next)';
             nextBtn.onclick = nextQuestion;
@@ -827,8 +1091,7 @@ function startTimer() {
             timeRemaining = 0;
             updateTimerDisplay();
             clearInterval(timerInterval);
-            alert("⏰ वेळ संपली! (Time is up!)\nतुमची चाचणी आपोआप सबमिट केली जात आहे. (Your test has been automatically submitted.)");
-            submitTest();
+            submitTest('timeout');
         } else {
             updateTimerDisplay();
         }
@@ -854,9 +1117,16 @@ function updateTimerDisplay() {
     }
 }
 
-function submitTest() {
+function submitTest(autoReason = null) {
+    if (isTestTransitioning) return;
+    isTestTransitioning = true;
     if (timerInterval) clearInterval(timerInterval);
+    disableExamSecurity();
+    closeConfirmModal();
+    closeProctorWarningModal();
+    exitAppFullscreen();
     currentView = 'result';
+    lastAutoSubmitReason = autoReason;
 
     let score = 0;
     const total = currentQuestions.length;
@@ -867,11 +1137,28 @@ function submitTest() {
         const correctLetter = q.answer_letter || 'A';
         const correctIndex = optLetters.indexOf(correctLetter.trim().toUpperCase());
         
-        let isCorrect = false;
         if (userChoiceIndex !== undefined && userChoiceIndex === correctIndex) {
-            isCorrect = true;
             score++;
         }
+    });
+
+    const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
+    const passed = percentage >= PASSING_PERCENTAGE;
+    saveHistoryRecord({
+        tradeCategory: currentTrade,
+        testMode: currentTestModeSnapshot,
+        moduleKey: currentModuleKey,
+        partIndex: currentPartIndex,
+        traineeName: currentTrainee.name,
+        trade: currentTrainee.trade,
+        iti: currentTrainee.iti,
+        score,
+        total,
+        percentage,
+        passed,
+        violations: violationCount,
+        autoSubmitReason: lastAutoSubmitReason,
+        timestamp: new Date().toISOString()
     });
 
     lastCompletedReview = { score, total };
@@ -879,10 +1166,21 @@ function submitTest() {
 }
 
 function renderResultScreen(score, total) {
-    const percentage = Math.round((score / total) * 100);
+    const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
     const passed = percentage >= PASSING_PERCENTAGE;
     const optLetters = ['A', 'B', 'C', 'D'];
     const modTitleMr = (modulesMeta[currentModuleKey] && modulesMeta[currentModuleKey].name_mr) || currentModuleKey;
+    const partSuffix = currentTestModeSnapshot === 'chapter'
+        ? ' (Chapter Exam)'
+        : (currentPartIndex > 0 ? ` (Part ${currentPartIndex + 1})` : '');
+    const attemptsUsed = getAttemptsCount(currentModuleKey, currentPartIndex, currentTestModeSnapshot);
+    const canRetake = attemptsUsed < MAX_ATTEMPTS_PER_TEST;
+    let autoSubmitBannerHtml = '';
+    if (lastAutoSubmitReason === 'violations') {
+        autoSubmitBannerHtml = `<div class="auto-submit-banner">🚨 ३ वेळा परीक्षा नियम भंग (टॅब बदल / फुलस्क्रीन बाहेर) झाल्यामुळे चाचणी आपोआप सबमिट झाली आहे. (Auto-submitted after ${MAX_VIOLATIONS} proctoring violations.)</div>`;
+    } else if (lastAutoSubmitReason === 'timeout') {
+        autoSubmitBannerHtml = `<div class="auto-submit-banner">⏰ ४५ मिनिटांची वेळ संपल्यामुळे चाचणी आपोआप सबमिट झाली आहे. (Auto-submitted on time expiry.)</div>`;
+    }
     const now = new Date();
     const examDateTime = now.toLocaleDateString('mr-IN', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
@@ -901,8 +1199,8 @@ function renderResultScreen(score, total) {
         let userChoiceText = 'उत्तर दिले नाही (Not Answered)';
         if (isAnswered) {
             const letter = optLetters[userChoiceIndex];
-            const optEn = q.options[userChoiceIndex] || '';
-            const optMr = (q.options_mr && q.options_mr[userChoiceIndex]) ? q.options_mr[userChoiceIndex] : optEn;
+            const optEn = escapeHtml(q.options[userChoiceIndex] || '');
+            const optMr = escapeHtml((q.options_mr && q.options_mr[userChoiceIndex]) ? q.options_mr[userChoiceIndex] : (q.options[userChoiceIndex] || ''));
             if (displayLanguage === 'mr') {
                 userChoiceText = `[${letter}] ${optMr}`;
             } else if (displayLanguage === 'en') {
@@ -912,8 +1210,10 @@ function renderResultScreen(score, total) {
             }
         }
 
-        const correctOptEn = q.options[correctIndex] || q.answer;
-        const correctOptMr = (q.options_mr && q.options_mr[correctIndex]) ? q.options_mr[correctIndex] : (q.answer_mr || correctOptEn);
+        const rawCorrectEn = q.options[correctIndex] || q.answer;
+        const rawCorrectMr = (q.options_mr && q.options_mr[correctIndex]) ? q.options_mr[correctIndex] : (q.answer_mr || rawCorrectEn);
+        const correctOptEn = escapeHtml(rawCorrectEn);
+        const correctOptMr = escapeHtml(rawCorrectMr);
         let correctText = '';
         if (displayLanguage === 'mr') {
             correctText = `[${correctLetter}] ${correctOptMr}`;
@@ -923,8 +1223,8 @@ function renderResultScreen(score, total) {
             correctText = `[${correctLetter}] ${correctOptMr} <span style="font-size:0.85em; opacity:0.85;">(${correctOptEn})</span>`;
         }
 
-        const qMr = q.question_mr || q.question;
-        const qEn = q.question || '';
+        const qMr = escapeHtml(q.question_mr || q.question);
+        const qEn = escapeHtml(q.question || '');
 
         let questionReviewText = '';
         if (displayLanguage === 'mr') {
@@ -980,9 +1280,11 @@ function renderResultScreen(score, total) {
                     </div>
                     <div>
                         <div class="trainee-result-field">चाचणी / Test Name</div>
-                        <div class="trainee-result-val">📖 ${escapeHtml(modTitleMr)}</div>
+                        <div class="trainee-result-val">📖 ${escapeHtml(modTitleMr + partSuffix)}</div>
                     </div>
                 </div>
+
+                ${autoSubmitBannerHtml}
 
                 <!-- Score Meter -->
                 <div class="score-circle ${passed ? 'pass' : 'fail'}" style="--score: 0" data-score="0"></div>
@@ -1011,6 +1313,10 @@ function renderResultScreen(score, total) {
                             ${passed ? '<span class="result-badge-pass">PASS</span>' : '<span class="result-badge-fail">FAIL</span>'}
                         </div>
                     </div>
+                    <div class="result-stat-box">
+                        <div class="stat-title">नियम भंग (Violations)</div>
+                        <div class="stat-value" style="color:${violationCount > 0 ? '#fbbf24' : '#4ade80'};">${violationCount} / ${MAX_VIOLATIONS}</div>
+                    </div>
                 </div>
 
                 <!-- Actions: PDF Download & Navigation Buttons -->
@@ -1021,9 +1327,7 @@ function renderResultScreen(score, total) {
                     <button class="btn btn-primary" onclick="renderModules()">
                         <span>📚</span> सर्व मॉड्यूल्स पहा (All Modules)
                     </button>
-                    <button class="btn btn-secondary" onclick="startTest(currentModuleKey, 0)">
-                        <span>🔄</span> ही चाचणी पुन्हा द्या (Retake)
-                    </button>
+                    ${canRetake ? `<button class="btn btn-secondary" onclick="startTest(currentModuleKey, currentPartIndex, currentTestModeSnapshot)"><span>🔄</span> ही चाचणी पुन्हा द्या (Retake)</button>` : ''}
                 </div>
             </div>
 
@@ -1147,11 +1451,14 @@ function downloadResultPDF() {
         btn.innerHTML = `<span>⏳</span> PDF तयार होत आहे... Please wait...`;
     }
 
-    const percentage = Math.round((lastCompletedReview.score / lastCompletedReview.total) * 100);
+    const percentage = lastCompletedReview.total > 0 ? Math.round((lastCompletedReview.score / lastCompletedReview.total) * 100) : 0;
     const passed = percentage >= PASSING_PERCENTAGE;
     const score = lastCompletedReview.score;
     const total = lastCompletedReview.total;
     const modTitleMr = (modulesMeta[currentModuleKey] && modulesMeta[currentModuleKey].name_mr) || currentModuleKey;
+    const partSuffix = currentTestModeSnapshot === 'chapter'
+        ? ' (Chapter Exam)'
+        : (currentPartIndex > 0 ? ` (Part ${currentPartIndex + 1})` : '');
     const optLetters = ['A', 'B', 'C', 'D'];
     const now = new Date();
     const formattedDate = now.toLocaleDateString('en-GB') + ' ' + now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
@@ -1168,15 +1475,34 @@ function downloadResultPDF() {
         let userChoiceText = 'उत्तर दिले नाही (Not Answered)';
         if (isAnswered) {
             const letter = optLetters[userChoiceIndex];
-            const optMr = (q.options_mr && q.options_mr[userChoiceIndex]) ? q.options_mr[userChoiceIndex] : (q.options[userChoiceIndex] || '');
-            userChoiceText = `[${letter}] ${optMr}`;
+            const rawOptEn = q.options[userChoiceIndex] || '';
+            const rawOptMr = (q.options_mr && q.options_mr[userChoiceIndex]) ? q.options_mr[userChoiceIndex] : rawOptEn;
+            const optEn = escapeHtml(rawOptEn);
+            const optMr = escapeHtml(rawOptMr);
+            if (displayLanguage === 'mr') {
+                userChoiceText = `[${letter}] ${optMr}`;
+            } else if (displayLanguage === 'en') {
+                userChoiceText = `[${letter}] ${optEn}`;
+            } else {
+                userChoiceText = optMr === optEn ? `[${letter}] ${optMr}` : `[${letter}] ${optMr} (${optEn})`;
+            }
         }
 
-        const correctOptMr = (q.options_mr && q.options_mr[correctIndex]) ? q.options_mr[correctIndex] : (q.answer_mr || q.options[correctIndex] || q.answer);
-        const correctText = `[${correctLetter}] ${correctOptMr}`;
+        const rawCorrectEn = q.options[correctIndex] || q.answer || '';
+        const rawCorrectMr = (q.options_mr && q.options_mr[correctIndex]) ? q.options_mr[correctIndex] : (q.answer_mr || rawCorrectEn);
+        const correctOptEn = escapeHtml(rawCorrectEn);
+        const correctOptMr = escapeHtml(rawCorrectMr);
+        let correctText = '';
+        if (displayLanguage === 'mr') {
+            correctText = `[${correctLetter}] ${correctOptMr}`;
+        } else if (displayLanguage === 'en') {
+            correctText = `[${correctLetter}] ${correctOptEn}`;
+        } else {
+            correctText = correctOptMr === correctOptEn ? `[${correctLetter}] ${correctOptMr}` : `[${correctLetter}] ${correctOptMr} (${correctOptEn})`;
+        }
 
-        const qMr = q.question_mr || q.question;
-        const qEn = q.question || '';
+        const qMr = escapeHtml(q.question_mr || q.question);
+        const qEn = escapeHtml(q.question || '');
 
         questionsRowsHtml += `
             <div style="border: 1px solid #cbd5e1; border-left: 5px solid ${isCorrect ? '#16a34a' : '#dc2626'}; border-radius: 6px; padding: 10px 14px; margin-bottom: 10px; background: #ffffff; page-break-inside: avoid; break-inside: avoid;">
@@ -1215,10 +1541,10 @@ function downloadResultPDF() {
         <div style="page-break-inside: avoid; break-inside: avoid; margin-bottom: 15px;">
             <div style="text-align: center; border-bottom: 2px solid #1e3a8a; padding-bottom: 8px; margin-bottom: 12px;">
                 <div style="font-size: 20px; font-weight: 800; color: #1e3a8a; text-transform: uppercase;">
-                    Online MCQ Assessment Result / निकाल पत्रक
+                    ITItest Assessment Result / निकाल पत्रक
                 </div>
                 <div style="font-size: 13px; font-weight: 600; color: #475569; margin-top: 2px;">
-                    Employability Skills (1st Year CTS) — रोजगार कौशल्ये परीक्षा
+                    ${escapeHtml((TRADE_CONFIGS[currentTrade] || TRADE_CONFIGS.es).labelEn)} — ${(TRADE_CONFIGS[currentTrade] || TRADE_CONFIGS.es).labelMr}
                 </div>
             </div>
 
@@ -1230,7 +1556,7 @@ function downloadResultPDF() {
                     </td>
                     <td style="padding: 7px 12px; border: 1px solid #cbd5e1; width: 50%;">
                         <span style="color: #64748b; font-size: 11px;">चाचणी नाव (Test Name):</span><br>
-                        <span style="font-size: 13px; font-weight: 700; color: #0f172a;">${escapeHtml(modTitleMr)}</span>
+                        <span style="font-size: 13px; font-weight: 700; color: #0f172a;">${escapeHtml(modTitleMr + partSuffix)}</span>
                     </td>
                 </tr>
                 <tr>
@@ -1246,6 +1572,8 @@ function downloadResultPDF() {
                 <tr>
                     <td colspan="2" style="padding: 6px 12px; border: 1px solid #cbd5e1;">
                         <span style="color: #64748b; font-size: 11px;">दिनांक व वेळ (Date & Time):</span> <span style="font-weight: 600;">${formattedDate}</span>
+                        &nbsp;|&nbsp;
+                        <span style="color: #64748b; font-size: 11px;">नियम भंग (Violations):</span> <span style="font-weight: 700; color: ${violationCount > 0 ? '#dc2626' : '#16a34a'};">${violationCount} / ${MAX_VIOLATIONS}</span>
                     </td>
                 </tr>
             </table>
@@ -1293,15 +1621,17 @@ function downloadResultPDF() {
         </div>
     `;
 
-    // Temporarily hide background app & header so html2canvas renders pdfContainer right at document origin (0, 0)
+    // Temporarily hide background app, header & footer so html2canvas renders pdfContainer right at document origin (0, 0)
     const headerEl = document.querySelector('header');
-    const appEl = document.getElementById('app');
+    const footerEl = document.querySelector('footer');
     const originalHeaderDisplay = headerEl ? headerEl.style.display : '';
-    const originalAppDisplay = appEl ? appEl.style.display : '';
+    const originalMainDisplay = mainContainer ? mainContainer.style.display : '';
+    const originalFooterDisplay = footerEl ? footerEl.style.display : '';
     const originalScrollY = window.scrollY;
 
     if (headerEl) headerEl.style.display = 'none';
-    if (appEl) appEl.style.display = 'none';
+    if (mainContainer) mainContainer.style.display = 'none';
+    if (footerEl) footerEl.style.display = 'none';
     window.scrollTo(0, 0);
 
     document.body.appendChild(pdfContainer);
@@ -1329,7 +1659,8 @@ function downloadResultPDF() {
             pdfContainer.parentNode.removeChild(pdfContainer);
         }
         if (headerEl) headerEl.style.display = originalHeaderDisplay;
-        if (appEl) appEl.style.display = originalAppDisplay;
+        if (mainContainer) mainContainer.style.display = originalMainDisplay;
+        if (footerEl) footerEl.style.display = originalFooterDisplay;
         window.scrollTo(0, originalScrollY);
         if (btn) {
             btn.disabled = false;
@@ -1350,3 +1681,507 @@ function downloadResultPDF() {
         window.print();
     }
 }
+
+
+// ==========================================
+// Attempt Limits & Local History Storage
+// ==========================================
+function getTestId(moduleKey, partIndex = 0, mode = currentTestMode) {
+    return `${currentTrade}::${mode}::${moduleKey}::part_${partIndex}`;
+}
+
+function loadAttemptsMap() {
+    try {
+        const raw = localStorage.getItem(ATTEMPTS_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+        return {};
+    }
+}
+
+function saveAttemptsMap(map) {
+    try {
+        localStorage.setItem(ATTEMPTS_STORAGE_KEY, JSON.stringify(map));
+    } catch (e) {
+        console.warn('Could not persist attempts map:', e);
+    }
+}
+
+function getAttemptsCount(moduleKey, partIndex = 0, mode = currentTestMode) {
+    const map = loadAttemptsMap();
+    return Number(map[getTestId(moduleKey, partIndex, mode)] || 0);
+}
+
+function recordAttemptStart(moduleKey, partIndex = 0, mode = currentTestMode) {
+    const map = loadAttemptsMap();
+    const id = getTestId(moduleKey, partIndex, mode);
+    map[id] = Number(map[id] || 0) + 1;
+    saveAttemptsMap(map);
+}
+
+function loadHistoryList() {
+    try {
+        const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function saveHistoryRecord(record) {
+    const list = loadHistoryList();
+    list.unshift(record);
+    try {
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(list.slice(0, 100)));
+    } catch (e) {
+        console.warn('Could not persist result history:', e);
+    }
+}
+
+// ==========================================
+// Non-blocking Toast & Confirmation Modals
+// ==========================================
+function showExamToast(message) {
+    const toast = document.getElementById('exam-toast');
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.remove('hidden');
+    if (examToastTimer) clearTimeout(examToastTimer);
+    examToastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+    }, 2400);
+}
+
+function openConfirmModal({
+    icon = '⚠️',
+    title = 'खात्री करा / Confirm',
+    subtitle = '',
+    bodyHtml = '',
+    okText = 'पुष्टी करा (Confirm)',
+    cancelText = 'रद्द करा (Cancel)',
+    showCancel = true,
+    onConfirm = null
+}) {
+    const overlay = document.getElementById('exam-confirm-overlay');
+    const iconEl = document.getElementById('confirm-modal-icon');
+    const titleEl = document.getElementById('confirm-modal-title');
+    const subtitleEl = document.getElementById('confirm-modal-subtitle');
+    const bodyEl = document.getElementById('confirm-modal-body');
+    const okBtn = document.getElementById('confirm-ok-btn');
+    const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+    if (!overlay) return;
+    isConfirmModalOpen = true;
+
+    if (iconEl) iconEl.textContent = icon;
+    if (titleEl) titleEl.textContent = title;
+    if (subtitleEl) subtitleEl.textContent = subtitle;
+    if (bodyEl) bodyEl.innerHTML = bodyHtml;
+
+    if (cancelBtn) {
+        cancelBtn.style.display = showCancel ? '' : 'none';
+        cancelBtn.textContent = cancelText;
+        cancelBtn.onclick = closeConfirmModal;
+    }
+
+    if (okBtn) {
+        okBtn.textContent = okText;
+        okBtn.onclick = () => {
+            if (onConfirm) {
+                const keepOpen = onConfirm() === false;
+                if (keepOpen) return;
+            }
+            closeConfirmModal();
+        };
+    }
+
+    overlay.classList.remove('hidden');
+}
+
+function closeConfirmModal() {
+    const overlay = document.getElementById('exam-confirm-overlay');
+    if (overlay) overlay.classList.add('hidden');
+    isConfirmModalOpen = false;
+}
+
+function requestSubmitConfirmation() {
+    const total = currentQuestions.length;
+    const answered = Object.keys(userAnswers).length;
+    const unanswered = total - answered;
+
+    const warningNote = unanswered > 0
+        ? `<p style="color:#fbbf24; margin-top:0.75rem; font-weight:600;">⚠️ तुम्ही अद्याप ${unanswered} प्रश्नांची उत्तरे दिलेली नाहीत. (${unanswered} question(s) unanswered.)</p>`
+        : `<p style="color:#4ade80; margin-top:0.75rem; font-weight:600;">✅ तुम्ही सर्व प्रश्नांची उत्तरे दिली आहेत. (All questions answered.)</p>`;
+
+    openConfirmModal({
+        icon: '📝',
+        title: 'चाचणी सबमिट करायची का? / Submit Test?',
+        subtitle: 'सबमिट केल्यानंतर उत्तरे बदलता येणार नाहीत.',
+        bodyHtml: `
+            <div class="confirm-stat-grid">
+                <div class="confirm-stat-item">
+                    <div class="confirm-stat-num">${total}</div>
+                    <div class="confirm-stat-lbl">एकूण (Total)</div>
+                </div>
+                <div class="confirm-stat-item">
+                    <div class="confirm-stat-num" style="color:#4ade80;">${answered}</div>
+                    <div class="confirm-stat-lbl">सोडवलेले (Answered)</div>
+                </div>
+                <div class="confirm-stat-item">
+                    <div class="confirm-stat-num" style="color:${unanswered > 0 ? '#fbbf24' : '#94a3b8'};">${unanswered}</div>
+                    <div class="confirm-stat-lbl">बाकी (Unanswered)</div>
+                </div>
+            </div>
+            ${warningNote}
+        `,
+        okText: 'होय, सबमिट करा (Submit)',
+        cancelText: 'परत जा (Review)',
+        onConfirm: () => {
+            submitTest(null);
+        }
+    });
+}
+
+function requestExitConfirmation() {
+    openConfirmModal({
+        icon: '🚪',
+        title: 'चाचणीतून बाहेर पडायचे का? / Exit Test?',
+        subtitle: 'कृपया खात्री करा (Please Confirm)',
+        bodyHtml: `
+            <p>तुम्ही चाचणी अर्धवट सोडून बाहेर पडत आहात. तुमची सर्व उत्तरे पुसली जातील आणि हा प्रयत्न वापरलेला मानला जाईल.</p>
+            <p style="margin-top:0.5rem; color:var(--text-muted); font-size:0.88rem;">Exiting now will discard your current progress and still consume this attempt.</p>
+        `,
+        okText: 'होय, बाहेर पडा (Confirm Exit)',
+        cancelText: 'चाचणी सुरू ठेवा (Stay)',
+        onConfirm: () => {
+            exitTestToModules();
+        }
+    });
+}
+
+function showAttemptLimitModal(titleText) {
+    openConfirmModal({
+        icon: '🔒',
+        title: 'प्रयत्न मर्यादा पूर्ण / Attempt Limit Reached',
+        subtitle: titleText,
+        bodyHtml: `
+            <p>या चाचणीसाठी कमाल <strong>${MAX_ATTEMPTS_PER_TEST}</strong> प्रयत्न मर्यादा पूर्ण झाली आहे.</p>
+            <p style="margin-top:0.5rem; color:var(--text-muted); font-size:0.88rem;">You have reached the maximum allowed attempts (${MAX_ATTEMPTS_PER_TEST}) for this module/part. Check your previous score in Attempt History or ask your instructor to reset.</p>
+        `,
+        okText: '📊 निकाल पहा (View History)',
+        cancelText: 'बंद करा (Close)',
+        onConfirm: () => {
+            openHistoryModal();
+        }
+    });
+}
+
+// ==========================================
+// Local Attempt History & Instructor Reset
+// ==========================================
+function openHistoryModal() {
+    if (currentView === 'test') {
+        showExamToast('🚫 चाचणी दरम्यान निकाल इतिहास पाहता येत नाही (History disabled during active test)');
+        return;
+    }
+    const overlay = document.getElementById('history-modal-overlay');
+    const container = document.getElementById('history-list-container');
+    if (!overlay || !container) return;
+
+    const history = loadHistoryList();
+    if (history.length === 0) {
+        container.innerHTML = `<div style="text-align:center; padding:1.75rem 1rem; color:var(--text-muted);">अद्याप कोणतीही पूर्ण झालेली चाचणी नोंदवलेली नाही.<br><span style="font-size:0.85rem;">No completed exam attempts recorded yet.</span></div>`;
+    } else {
+        container.innerHTML = history.map((item) => {
+            const tKey = item.tradeCategory || 'es';
+            const metaForTrade = (tradeDataCache[tKey] && tradeDataCache[tKey].meta) || modulesMeta;
+            const modMr = (metaForTrade[item.moduleKey] && metaForTrade[item.moduleKey].name_mr) || item.moduleKey;
+            const tradeLabel = tKey === 'copa' ? 'COPA' : 'ES';
+            const partText = item.testMode === 'chapter'
+                ? ' (Chapter Exam)'
+                : (item.partIndex > 0 ? ` (Part ${item.partIndex + 1})` : '');
+            const dateStr = item.timestamp ? new Date(item.timestamp).toLocaleString('en-IN') : '-';
+            const reasonNote = item.autoSubmitReason === 'violations'
+                ? ' • 🚨 Auto-submitted (Violations)'
+                : (item.autoSubmitReason === 'timeout' ? ' • ⏰ Auto-submitted (Timeout)' : '');
+
+            return `
+                <div class="history-item ${item.passed ? 'pass-item' : 'fail-item'}">
+                    <div class="history-item-top">
+                        <div class="history-item-title">[${tradeLabel}] ${escapeHtml(modMr + partText)}</div>
+                        <span class="${item.passed ? 'result-badge-pass' : 'result-badge-fail'}" style="font-size:0.78rem; padding:0.15rem 0.55rem;">
+                            ${item.passed ? 'PASS' : 'FAIL'} (${item.percentage}%)
+                        </span>
+                    </div>
+                    <div class="history-item-meta">
+                        👤 ${escapeHtml(item.traineeName || '-')} | ⚙️ ${escapeHtml(item.trade || '-')} | 🏛️ ${escapeHtml(item.iti || '-')}<br>
+                        🎯 गुण: <strong>${item.score}/${item.total}</strong> | ⚠️ नियम भंग: <strong>${item.violations || 0}/${MAX_VIOLATIONS}</strong> | 🕒 ${escapeHtml(dateStr)}${reasonNote}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    overlay.classList.remove('hidden');
+}
+
+function closeHistoryModal() {
+    const overlay = document.getElementById('history-modal-overlay');
+    if (overlay) overlay.classList.add('hidden');
+}
+
+function promptInstructorReset() {
+    openConfirmModal({
+        icon: '🔐',
+        title: 'प्रशिक्षक रीसेट / Instructor Reset',
+        subtitle: 'सर्व प्रयत्न व स्थानिक निकाल पुसण्यासाठी PIN टाका.',
+        bodyHtml: `
+            <p style="margin-bottom:0.65rem;">स्थानिक डिव्हाइसवरील प्रयत्न मर्यादा आणि निकाल इतिहास रीसेट करण्यासाठी प्रशिक्षक PIN प्रविष्ट करा:</p>
+            <input type="password" id="instructor-pin-input" placeholder="Enter Instructor PIN" autocomplete="off"
+                style="width:100%; padding:0.7rem 0.9rem; border-radius:0.75rem; border:1px solid var(--border); background:rgba(15,23,42,0.8); color:#fff; font-size:1rem;">
+            <p id="instructor-pin-error" style="color:#f87171; font-size:0.85rem; margin-top:0.45rem; display:none;">चुकीचा PIN! कृपया पुन्हा प्रयत्न करा. (Incorrect PIN.)</p>
+        `,
+        okText: 'रीसेट करा (Reset Attempts)',
+        cancelText: 'रद्द करा (Cancel)',
+        onConfirm: () => {
+            const input = document.getElementById('instructor-pin-input');
+            const errEl = document.getElementById('instructor-pin-error');
+            const entered = input ? input.value.trim() : '';
+            if (entered !== INSTRUCTOR_RESET_PIN) {
+                if (errEl) errEl.style.display = 'block';
+                return false;
+            }
+            localStorage.removeItem(ATTEMPTS_STORAGE_KEY);
+            localStorage.removeItem(HISTORY_STORAGE_KEY);
+            closeHistoryModal();
+            renderModules();
+            showExamToast('✅ सर्व प्रयत्न मर्यादा रीसेट केल्या आहेत (Attempts reset).');
+            return true;
+        }
+    });
+}
+
+// ==========================================
+// Fullscreen, Proctoring & Input Restrictions
+// ==========================================
+function isFullscreenActive() {
+    return Boolean(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+}
+
+function requestAppFullscreen() {
+    const el = document.documentElement;
+    try {
+        if (el.requestFullscreen) {
+            const p = el.requestFullscreen();
+            if (p && typeof p.then === 'function') {
+                p.then(() => { fullscreenWasActive = true; }).catch(() => {});
+            }
+        } else if (el.webkitRequestFullscreen) {
+            el.webkitRequestFullscreen();
+            fullscreenWasActive = true;
+        } else if (el.msRequestFullscreen) {
+            el.msRequestFullscreen();
+            fullscreenWasActive = true;
+        }
+    } catch (e) {
+        // Ignore if browser blocks or doesn't support fullscreen
+    }
+}
+
+function exitAppFullscreen() {
+    try {
+        if (isFullscreenActive()) {
+            if (document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            } else if (document.webkitExitFullscreen) {
+                document.webkitExitFullscreen();
+            } else if (document.msExitFullscreen) {
+                document.msExitFullscreen();
+            }
+        }
+    } catch (e) {
+        // Ignore
+    }
+    fullscreenWasActive = false;
+}
+
+function enableExamSecurity() {
+    document.body.classList.add('exam-lock-active');
+    proctoringArmed = false;
+    isWarningModalOpen = false;
+    lastViolationAt = 0;
+    if (proctorArmTimer) clearTimeout(proctorArmTimer);
+    proctorArmTimer = setTimeout(() => {
+        if (currentView === 'test' && !isTestTransitioning) {
+            proctoringArmed = true;
+            if (isFullscreenActive()) fullscreenWasActive = true;
+        }
+    }, 500);
+    updateViolationBadge();
+}
+
+function disableExamSecurity() {
+    document.body.classList.remove('exam-lock-active');
+    proctoringArmed = false;
+    if (proctorArmTimer) {
+        clearTimeout(proctorArmTimer);
+        proctorArmTimer = null;
+    }
+}
+
+function updateViolationBadge() {
+    const badge = document.getElementById('violation-counter');
+    if (!badge) return;
+    badge.textContent = `⚠️ ${violationCount} / ${MAX_VIOLATIONS}`;
+    badge.classList.toggle('has-warning', violationCount === 1);
+    badge.classList.toggle('has-danger', violationCount >= 2);
+}
+
+function closeProctorWarningModal() {
+    const overlay = document.getElementById('proctor-warning-overlay');
+    if (overlay) overlay.classList.add('hidden');
+    isWarningModalOpen = false;
+}
+
+function resumeProctoredTest() {
+    closeProctorWarningModal();
+    requestAppFullscreen();
+    lastViolationAt = Date.now();
+}
+
+function recordViolation(reasonMr, reasonEn) {
+    if (currentView !== 'test' || !proctoringArmed || isTestTransitioning || isWarningModalOpen) {
+        return;
+    }
+
+    const now = Date.now();
+    if (now - lastViolationAt < 800) {
+        return; // Debounce simultaneous blur + visibilitychange + fullscreenchange
+    }
+    lastViolationAt = now;
+
+    violationCount++;
+    violationLog.push({ reasonMr, reasonEn, time: new Date().toISOString() });
+    updateViolationBadge();
+
+    if (violationCount >= MAX_VIOLATIONS) {
+        submitTest('violations');
+        return;
+    }
+
+    if (isConfirmModalOpen) {
+        closeConfirmModal();
+    }
+
+    const remaining = MAX_VIOLATIONS - violationCount;
+    const overlay = document.getElementById('proctor-warning-overlay');
+    const strikeBadge = document.getElementById('proctor-strike-badge');
+    const bodyEl = document.getElementById('proctor-warning-body');
+
+    if (strikeBadge) {
+        strikeBadge.textContent = `चेतावणी ${violationCount} / ${MAX_VIOLATIONS} (Remaining: ${remaining})`;
+    }
+    if (bodyEl) {
+        bodyEl.innerHTML = `
+            <p style="font-weight:700; color:#fca5a5;">${escapeHtml(reasonMr)}</p>
+            <p style="font-size:0.88rem; color:var(--text-muted); margin-top:0.25rem;">${escapeHtml(reasonEn)}</p>
+            <p style="margin-top:0.75rem;">पुढील <strong>${remaining}</strong> वेळा नियम भंग झाल्यास तुमची चाचणी आपोआप सबमिट होईल. (After ${MAX_VIOLATIONS} total violations, your test will auto-submit.)</p>
+        `;
+    }
+    if (overlay) {
+        isWarningModalOpen = true;
+        overlay.classList.remove('hidden');
+    }
+}
+
+// Visibility, Blur & Fullscreen Proctoring Listeners
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden && currentView === 'test') {
+        recordViolation(
+            'तुम्ही परीक्षेचा टॅब बदलला किंवा स्क्रीन लपवली.',
+            'Tab switch or hidden browser window detected.'
+        );
+    }
+});
+
+window.addEventListener('blur', () => {
+    if (currentView === 'test') {
+        recordViolation(
+            'परीक्षा विंडोमधून लक्ष बाहेर गेले (Window Blur).',
+            'Browser window lost focus during active test.'
+        );
+    }
+});
+
+function handleFullscreenChange() {
+    if (isFullscreenActive()) {
+        fullscreenWasActive = true;
+        return;
+    }
+    if (currentView === 'test' && fullscreenWasActive) {
+        fullscreenWasActive = false;
+        recordViolation(
+            'तुम्ही फुलस्क्रीन मोडमधून बाहेर पडलात.',
+            'Exited fullscreen mode during active test.'
+        );
+    }
+}
+
+document.addEventListener('fullscreenchange', handleFullscreenChange);
+document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+
+// Right-Click, Copy/Paste & DevTools Locks (Active Test Only)
+document.addEventListener('contextmenu', (e) => {
+    if (currentView === 'test') {
+        e.preventDefault();
+        showExamToast('🚫 चाचणी दरम्यान राईट-क्लिक बंद आहे (Right-click disabled during test)');
+    }
+});
+
+['copy', 'cut', 'paste', 'selectstart', 'dragstart'].forEach((evtName) => {
+    document.addEventListener(evtName, (e) => {
+        if (currentView === 'test') {
+            e.preventDefault();
+            if (evtName === 'copy' || evtName === 'cut' || evtName === 'paste') {
+                showExamToast('🚫 चाचणी दरम्यान कॉपी/पेस्ट बंद आहे (Copy/Paste disabled during test)');
+            }
+        }
+    });
+});
+
+document.addEventListener('keydown', (e) => {
+    if (currentView !== 'test') return;
+
+    const key = (e.key || '').toLowerCase();
+    const ctrlOrCmd = e.ctrlKey || e.metaKey;
+
+    const isDevToolsShortcut =
+        e.key === 'F12' ||
+        (ctrlOrCmd && e.shiftKey && ['i', 'j', 'c', 'k'].includes(key)) ||
+        (ctrlOrCmd && ['u', 's', 'p', 'c', 'x', 'v', 'a'].includes(key)) ||
+        e.key === 'PrintScreen';
+
+    if (isDevToolsShortcut) {
+        e.preventDefault();
+        e.stopPropagation();
+        showExamToast('🚫 चाचणी दरम्यान हा शॉर्टकट बंद आहे (Shortcut disabled during test)');
+    }
+}, true);
+
+window.addEventListener('beforeunload', (e) => {
+    if (currentView === 'test' && !isTestTransitioning) {
+        e.preventDefault();
+        e.returnValue = '';
+    }
+});
+
+// Expose new handlers globally for inline HTML onclick
+window.setTrade = setTrade;
+window.setTestMode = setTestMode;
+window.requestSubmitConfirmation = requestSubmitConfirmation;
+window.requestExitConfirmation = requestExitConfirmation;
+window.resumeProctoredTest = resumeProctoredTest;
+window.openHistoryModal = openHistoryModal;
+window.closeHistoryModal = closeHistoryModal;
+window.promptInstructorReset = promptInstructorReset;

@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="format-detection" content="telephone=no">
-    <title>Online MCQ - Employability Skills (मराठी & English)</title>
+    <title>ITItest - ITI Employability Skills &amp; COPA Trade | मराठी &amp; English</title>
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" href="favicon.png">
     <link rel="apple-touch-icon" href="icon-192.png">
@@ -25,16 +25,33 @@
     <div class="background-glob glob-2"></div>
 
     <header>
-        <div class="logo">Online MCQ</div>
-        <p class="subtitle">Employability Skills - 1st Year | रोजगार कौशल्ये - प्रथम वर्ष</p>
+        <div class="brand-hero">
+            <div class="logo">ITItest</div>
+            <div class="tagline-wrap" aria-label="An urge to learn...">
+                <span class="tagline-text">An urge to learn...</span>
+                <span class="tagline-underline"></span>
+            </div>
+        </div>
+        <p class="subtitle">ITI Employability Skills &amp; COPA Trade | मराठी &amp; English</p>
         
-        <!-- Language Switcher Bar -->
-        <div class="lang-selector-container">
-            <span class="lang-label">भाषा निवडा / Display Language:</span>
-            <div class="lang-pill-group">
-                <button class="lang-pill active" data-lang="both" onclick="setLanguage('both')">🌐 दोन्ही (Bilingual)</button>
-                <button class="lang-pill" data-lang="mr" onclick="setLanguage('mr')">🇮🇳 मराठी</button>
-                <button class="lang-pill" data-lang="en" onclick="setLanguage('en')">🇬🇧 English</button>
+        <div class="header-selectors-row">
+            <!-- Trade / Subject Selector Bar -->
+            <div class="lang-selector-container trade-selector-container">
+                <span class="lang-label">विषय / ट्रेड निवडा (Select Trade / Subject):</span>
+                <div class="lang-pill-group">
+                    <button class="lang-pill trade-pill active" data-trade="es" onclick="setTrade('es')">📘 Employability Skills</button>
+                    <button class="lang-pill trade-pill" data-trade="copa" onclick="setTrade('copa')">💻 COPA Trade</button>
+                </div>
+            </div>
+
+            <!-- Language Switcher Bar -->
+            <div class="lang-selector-container">
+                <span class="lang-label">भाषा निवडा / Display Language:</span>
+                <div class="lang-pill-group">
+                    <button class="lang-pill active" data-lang="both" onclick="setLanguage('both')">🌐 दोन्ही (Bilingual)</button>
+                    <button class="lang-pill" data-lang="mr" onclick="setLanguage('mr')">🇮🇳 मराठी</button>
+                    <button class="lang-pill" data-lang="en" onclick="setLanguage('en')">🇬🇧 English</button>
+                </div>
             </div>
         </div>
 
@@ -42,13 +59,27 @@
         <button id="pwa-header-install-btn" class="pwa-install-pill-btn hidden" style="display: none;" onclick="openPwaInstallPrompt()">
             <span>📲</span> ॲप इन्स्टॉल करा (Install App)
         </button>
+
+        <!-- Local Attempt History & Rules Button -->
+        <div class="header-utility-row">
+            <button id="view-history-btn" class="header-util-btn" onclick="openHistoryModal()">
+                <span>📊</span> माझे निकाल / Attempts History
+            </button>
+        </div>
     </header>
 
     <main class="container">
         <section id="module-selection" class="animate-enter">
             <div class="section-heading">
                 <h1 id="page-title">मॉड्यूल निवडा / Select a Module</h1>
-                <p class="section-sub">एकूण ५८० प्रश्नसंच (All 580 Questions Bank) — निमी व डीजीटी अभ्यासक्रमानुसार</p>
+                <p id="page-subtitle-info" class="section-sub">रोजगार कौशल्ये प्रश्नसंच (Employability Skills) — निमी व डीजीटी अभ्यासक्रमानुसार</p>
+                <div id="test-mode-bar" class="mode-switcher-wrap">
+                    <div class="lang-pill-group">
+                        <button class="lang-pill mode-pill active" data-mode="part" onclick="setTestMode('part')">📚 भागनिहाय परीक्षा (Part-Wise Tests)</button>
+                        <button class="lang-pill mode-pill" data-mode="chapter" onclick="setTestMode('chapter')">🎯 प्रकरणनिहाय परीक्षा (Chapter-Wise Exam)</button>
+                    </div>
+                    <p id="mode-helper-note" class="mode-note">संपूर्ण प्रश्नसंच भागनिहाय परीक्षा • ४५ मिनिटे • ऑनलाइन परीक्षा नियम लागू</p>
+                </div>
             </div>
             <div id="module-grid" class="grid-layout">
                 <!-- Modules will be injected here by JS -->
@@ -59,7 +90,7 @@
 
     <!-- Attractive Trainee Details Modal -->
     <div id="trainee-modal-overlay" class="modal-overlay hidden">
-        <div class="modal-card animate-enter">
+        <div class="modal-card trainee-modal-card animate-enter">
             <button class="modal-close-btn" onclick="closeTraineeModal()" aria-label="Close modal">&times;</button>
             <div class="modal-header">
                 <div class="modal-icon">👨‍🎓</div>
@@ -101,6 +132,22 @@
                     </div>
                 </div>
 
+                <!-- Online Test / Exam Rules Card -->
+                <div class="exam-rules-box" aria-label="Online Test Rules">
+                    <div class="exam-rules-title">📋 ऑनलाइन परीक्षा नियम / Online Test Rules</div>
+                    <ul class="exam-rules-list">
+                        <li><strong>⏱️ वेळ व प्रश्न (Time &amp; Questions):</strong> कमाल २५ प्रश्न, ४५ मिनिटे वेळ (वेळ संपताच ऑटो-सबमिट).</li>
+                        <li><strong>🎯 गुण व उत्तीर्ण (Marking &amp; Pass):</strong> प्रत्येक बरोबर उत्तरास +१ गुण, निगेटिव्ह मार्किंग नाही; उत्तीर्ण निकष ४०%.</li>
+                        <li><strong>🖥️ प्रॉक्टरिंग (3-Strike Rule):</strong> चाचणी फुलस्क्रीनमध्ये चालेल. टॅब बदल / विंडो बाहेर / फुलस्क्रीन सोडल्यास २ चेतावण्या आणि ३ऱ्या वेळी ऑटो-सबमिट.</li>
+                        <li><strong>🚫 सुरक्षा निर्बंध (Input Lock):</strong> राईट-क्लिक, कॉपी/पेस्ट, टेक्स्ट सिलेक्शन व DevTools शॉर्टकट बंद राहतील.</li>
+                        <li><strong>🔒 प्रयत्न व पुष्टी (Attempt &amp; Confirm):</strong> प्रत्येक चाचणीसाठी १ प्रयत्न मर्यादा; अर्धवट बाहेर पडल्यास प्रयत्न मोजला जाईल.</li>
+                    </ul>
+                    <label class="rules-agree-label" for="rules-agree-checkbox">
+                        <input type="checkbox" id="rules-agree-checkbox" required>
+                        <span>मी वरील सर्व ऑनलाइन परीक्षा नियम वाचले आहेत व मला ते मान्य आहेत. (I agree to all Online Test Rules.) *</span>
+                    </label>
+                </div>
+
                 <div class="modal-actions">
                     <button type="button" class="btn btn-secondary" onclick="closeTraineeModal()">रद्द करा (Cancel)</button>
                     <button type="submit" class="btn btn-primary">चाचणी सुरू करा (Start Test) ➔</button>
@@ -115,11 +162,11 @@
             <button class="modal-close-btn" onclick="closePwaModal()" aria-label="Close modal">&times;</button>
             <div class="pwa-header">
                 <div class="pwa-app-icon-wrapper">
-                    <img src="icon-192.png" alt="Online MCQ App Icon" class="pwa-app-icon">
+                    <img src="icon-192.png" alt="ITItest App Icon" class="pwa-app-icon">
                     <span class="pwa-badge-pulse"></span>
                 </div>
                 <h2>📲 ॲप इन्स्टॉल करा / Install App</h2>
-                <p class="pwa-desc">Online MCQ - Employability Skills</p>
+                <p class="pwa-desc">ITItest - ITI Employability Skills &amp; COPA Trade | मराठी &amp; English</p>
             </div>
             
             <div class="pwa-features-list">
@@ -141,7 +188,7 @@
                     <span class="pwa-feat-icon">🎯</span>
                     <div>
                         <div class="pwa-feat-title">४५ मिनिटे परीक्षा व PDF निकाल</div>
-                        <div class="pwa-feat-sub">सर्व ५८० मराठी व इंग्रजी प्रश्नसंच आणि लगेच निकाल पत्रक.</div>
+                        <div class="pwa-feat-sub">मराठी व इंग्रजी प्रश्नसंच आणि लगेच निकाल पत्रक.</div>
                     </div>
                 </div>
             </div>
@@ -168,6 +215,61 @@
             </div>
         </div>
     </div>
+
+    <!-- Exam Confirmation Modal (Submit / Exit) -->
+    <div id="exam-confirm-overlay" class="modal-overlay hidden">
+        <div class="modal-card exam-confirm-card">
+            <div class="modal-header">
+                <div id="confirm-modal-icon" class="modal-icon">⚠️</div>
+                <h2 id="confirm-modal-title">खात्री करा / Confirm</h2>
+                <p id="confirm-modal-subtitle" class="confirm-subtitle"></p>
+            </div>
+            <div id="confirm-modal-body" class="confirm-body"></div>
+            <div class="modal-actions">
+                <button type="button" id="confirm-cancel-btn" class="btn btn-secondary">रद्द करा (Cancel)</button>
+                <button type="button" id="confirm-ok-btn" class="btn btn-primary">पुष्टी करा (Confirm)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Proctoring Violation Warning Modal -->
+    <div id="proctor-warning-overlay" class="modal-overlay hidden">
+        <div class="modal-card proctor-warning-card">
+            <div class="modal-header">
+                <div class="modal-icon">🚨</div>
+                <h2>परीक्षा नियम चेतावणी / Exam Warning</h2>
+                <p id="proctor-strike-badge" class="proctor-strike-badge">चेतावणी 1 / 3</p>
+            </div>
+            <div id="proctor-warning-body" class="confirm-body"></div>
+            <div class="modal-actions">
+                <button type="button" id="proctor-resume-btn" class="btn btn-primary" onclick="resumeProctoredTest()">
+                    🖥️ फुलस्क्रीनमध्ये चाचणी सुरू ठेवा (Resume Fullscreen)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Local Attempt History & Instructor Reset Modal -->
+    <div id="history-modal-overlay" class="modal-overlay hidden">
+        <div class="modal-card history-modal-card">
+            <button class="modal-close-btn" onclick="closeHistoryModal()" aria-label="Close modal">&times;</button>
+            <div class="modal-header">
+                <div class="modal-icon">📊</div>
+                <h2>मागील परीक्षा नोंदी / Attempt History</h2>
+                <p class="confirm-subtitle">प्रत्येक मॉड्यूल/भागासाठी मर्यादित प्रयत्न नियम लागू आहेत.</p>
+            </div>
+            <div id="history-list-container" class="history-list-container"></div>
+            <div class="history-footer-actions">
+                <button type="button" class="btn btn-secondary btn-sm-danger" onclick="promptInstructorReset()">
+                    🔐 प्रशिक्षक रीसेट (Instructor Reset)
+                </button>
+                <button type="button" class="btn btn-primary" onclick="closeHistoryModal()">बंद करा (Close)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Non-blocking Exam Toast -->
+    <div id="exam-toast" class="exam-toast hidden" role="status" aria-live="polite"></div>
 
     <footer>
         <div class="credits">

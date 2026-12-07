@@ -1,8 +1,8 @@
 {
-  "id": "online-mcq-iti",
-  "name": "Online MCQ - Employability Skills (ITI)",
-  "short_name": "Online MCQ",
-  "description": "ITI Employability Skills Bilingual Online MCQ Practice & Exam System (रोजगार कौशल्ये परीक्षा)",
+  "id": "ititest-iti",
+  "name": "ITItest - ITI Employability Skills & COPA Trade",
+  "short_name": "ITItest",
+  "description": "ITItest - ITI Employability Skills & COPA Trade | मराठी & English Bilingual Online Exam System",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

@@ -1,0 +1,82 @@
+{
+  "Introduction to Computers & Computer System": {
+    "name_en": "Introduction to Computers & Computer System",
+    "name_mr": "संगणक आणि संगणक प्रणालीची ओळख (Introduction to Computers & Computer System)",
+    "count": 19
+  },
+  "Windows Operating System": {
+    "name_en": "Windows Operating System",
+    "name_mr": "विंडोज ऑपरेटिंग सिस्टिम (Windows Operating System)",
+    "count": 23
+  },
+  "Introduction to the booting process": {
+    "name_en": "Introduction to the booting process",
+    "name_mr": "बूटिंग प्रक्रियेची ओळख (Introduction to the Booting Process)",
+    "count": 17
+  },
+  "DOS Command Line Interface & Linux Operating Systems": {
+    "name_en": "DOS Command Line Interface & Linux Operating Systems",
+    "name_mr": "DOS कमांड लाईन आणि लिनक्स ऑपरेटिंग सिस्टिम (DOS CLI & Linux OS)",
+    "count": 32
+  },
+  "Word Processing Software": {
+    "name_en": "Word Processing Software",
+    "name_mr": "वर्ड प्रोसेसिंग सॉफ्टवेअर - MS Word (Word Processing Software)",
+    "count": 53
+  },
+  "Spread Sheet Application": {
+    "name_en": "Spread Sheet Application",
+    "name_mr": "स्प्रेडशीट ॲप्लिकेशन - MS Excel (Spread Sheet Application)",
+    "count": 54
+  },
+  "PowerPoint Presentations": {
+    "name_en": "PowerPoint Presentations",
+    "name_mr": "पॉवरपॉइंट प्रेझेंटेशन्स (PowerPoint Presentations)",
+    "count": 38
+  },
+  "Database Concepts, Queries & Joints and Functions": {
+    "name_en": "Database Concepts, Queries & Joints and Functions",
+    "name_mr": "डेटाबेस संकल्पना, क्वेरीज, जॉइन्स आणि फंक्शन्स (Database Concepts & SQL/Access)",
+    "count": 47
+  },
+  "Network Communicating & Internet Concepts": {
+    "name_en": "Network Communicating & Internet Concepts",
+    "name_mr": "नेटवर्क कम्युनिकेशन आणि इंटरनेट संकल्पना (Networking & Internet)",
+    "count": 54
+  },
+  "Web Design Concepts": {
+    "name_en": "Web Design Concepts",
+    "name_mr": "वेब डिझाइन संकल्पना - HTML व CSS (Web Design Concepts)",
+    "count": 50
+  },
+  "Introduction to JavaScript": {
+    "name_en": "Introduction to JavaScript",
+    "name_mr": "जावास्क्रिप्टची ओळख (Introduction to JavaScript)",
+    "count": 90
+  },
+  "Advanced Excel Concepts": {
+    "name_en": "Advanced Excel Concepts",
+    "name_mr": "ॲडव्हान्स्ड एक्सेल संकल्पना (Advanced Excel Concepts)",
+    "count": 25
+  },
+  "E-Commerce": {
+    "name_en": "E-Commerce",
+    "name_mr": "ई-कॉमर्स (E-Commerce)",
+    "count": 26
+  },
+  "Cyber Security": {
+    "name_en": "Cyber Security",
+    "name_mr": "सायबर सुरक्षा (Cyber Security)",
+    "count": 23
+  },
+  "Introduction to Cloud Computing & Application Development Life Cycle": {
+    "name_en": "Introduction to Cloud Computing & Application Development Life Cycle",
+    "name_mr": "क्लाउड कॉम्प्युटिंग आणि ADLC ची ओळख (Cloud Computing & ADLC)",
+    "count": 25
+  },
+  "Elective-1 Programming language (Python)": {
+    "name_en": "Elective-1 Programming language (Python)",
+    "name_mr": "प्रोग्रामिंग भाषा - पायथन (Python Programming)",
+    "count": 50
+  }
+}

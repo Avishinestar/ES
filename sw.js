@@ -1,5 +1,5 @@
-// Service Worker for Online MCQ PWA
-const CACHE_NAME = 'onlinemcq-v1.0.3';
+// Service Worker for ITItest PWA
+const CACHE_NAME = 'ititest-v1.1.2';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,8 @@ const STATIC_ASSETS = [
   './manifest.json',
   './questions.json',
   './modules_meta.json',
+  './copa_questions.json',
+  './copa_modules_meta.json',
   './gsap.min.js',
   './html2pdf.bundle.min.js',
   './icon-192.png',
