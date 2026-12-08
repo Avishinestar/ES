@@ -57,7 +57,7 @@ let currentTrainee = {
 };
 let pendingTestConfig = null;
 
-const APP_VERSION = '1.1.3';
+const APP_VERSION = '1.1.4';
 const PWA_INSTALLED_KEY = 'pwa_installed';
 const PWA_INSTALLED_VERSION_KEY = 'pwa_installed_version';
 const QUESTIONS_PER_TEST = 25;

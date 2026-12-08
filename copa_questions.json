@@ -513,7 +513,7 @@
       "q_no": "4",
       "lesson": "Windows Operating System",
       "lesson_mr": "विंडोज ऑपरेटिंग सिस्टिम (Windows Operating System)",
-      "question": "What should be done, if the pen drive is not deducted?",
+      "question": "What should be done, if the pen drive is not detected?",
       "question_mr": "जर पेन ड्राइव्ह (Pen drive) डिटेक्ट (Detect) होत नसेल, तर काय करावे?",
       "options": [
         "Device Manager › right click on USB root hub › disable device",
@@ -527,9 +527,9 @@
         "Device Manager › USB root hub वर राईट क्लिक करा › scan for hardware changes",
         "Device Manager › USB root hub वर राईट क्लिक करा › Update drives"
       ],
-      "answer": "Device Manager › right click on USB root hub › enable device",
-      "answer_mr": "Device Manager › USB root hub वर राईट क्लिक करा › enable device",
-      "answer_letter": "B"
+      "answer": "Device Manager › right click on USB root hub › scan for hardware changes",
+      "answer_mr": "Device Manager › USB root hub वर राईट क्लिक करा › scan for hardware changes",
+      "answer_letter": "C"
     },
     {
       "id": "24",
@@ -734,9 +734,9 @@
         "आउटपुट डिव्हाइस (Output Device)",
         "इनपुट डिव्हाइस (Input Device)"
       ],
-      "answer": "Output Device",
-      "answer_mr": "आउटपुट डिव्हाइस (Output Device)",
-      "answer_letter": "C"
+      "answer": "Input Device",
+      "answer_mr": "इनपुट डिव्हाइस (Input Device)",
+      "answer_letter": "D"
     },
     {
       "id": "33",
@@ -1044,8 +1044,8 @@
       "q_no": "4",
       "lesson": "Introduction to the booting process",
       "lesson_mr": "बूटिंग प्रक्रियेची ओळख (Introduction to the Booting Process)",
-      "question": "Which software acts as a bridge between system software and hardware?",
-      "question_mr": "कोणते सॉफ्टवेअर सिस्टम सॉफ्टवेअर आणि हार्डवेअर यांच्यातील दुवा (bridge) म्हणून काम करते?",
+      "question": "Which software acts as a bridge between system software and user?",
+      "question_mr": "कोणते सॉफ्टवेअर सिस्टम सॉफ्टवेअर आणि वापरकर्ता (User) यांच्यातील दुवा (bridge) म्हणून काम करते?",
       "options": [
         "Management",
         "Application",
@@ -1382,9 +1382,9 @@
         "/root/password",
         "/etc/password"
       ],
-      "answer": "/etc/password",
-      "answer_mr": "/etc/password",
-      "answer_letter": "D"
+      "answer": "/etc/passwd",
+      "answer_mr": "/etc/passwd",
+      "answer_letter": "B"
     },
     {
       "id": "61",
@@ -1396,17 +1396,17 @@
       "options": [
         "DIR D :\\ com",
         "DIR D :\\ com. *",
-        "DIR D :\\ * .com",
+        "DIR D:\\*.COM",
         "DIR D :\\ * com *"
       ],
       "options_mr": [
         "DIR D :\\ com",
         "DIR D :\\ com. *",
-        "DIR D :\\ * .com",
+        "DIR D:\\*.COM",
         "DIR D :\\ * com *"
       ],
-      "answer": "DIR D :\\ * .com",
-      "answer_mr": "DIR D :\\ * .com",
+      "answer": "DIR D:\\*.COM",
+      "answer_mr": "DIR D:\\*.COM",
       "answer_letter": "C"
     },
     {
@@ -1506,8 +1506,8 @@
       "q_no": "7",
       "lesson": "DOS Command Line Interface & Linux Operating Systems",
       "lesson_mr": "DOS कमांड लाईन आणि लिनक्स ऑपरेटिंग सिस्टिम (DOS CLI & Linux OS)",
-      "question": "Which character is used to redirect output in to an existing file in Linux?",
-      "question_mr": "Linux मध्ये आउटपुट आधीपासून असलेल्या फाइलमध्ये री-डायरेक्ट (redirect) करण्यासाठी कोणते चिन्ह वापरले जाते?",
+      "question": "Which character is used to redirect output into an existing file (overwriting it) in Linux?",
+      "question_mr": "Linux मध्ये आउटपुट आधीपासून असलेल्या फाइलमध्ये (आधीचा मजकूर बदलून / overwrite करून) री-डायरेक्ट करण्यासाठी कोणते चिन्ह वापरले जाते?",
       "options": [
         ">",
         ">>",
@@ -1901,18 +1901,18 @@
       "question_mr": "सर्व sub-directory मधील मजकूर (contents) पाहण्यासाठी कोणती Linux कमांड वापरली जाते?",
       "options": [
         "ls ~",
-        "ls * /",
+        "ls */",
         "ls /",
         "ls ../"
       ],
       "options_mr": [
         "ls ~",
-        "ls * /",
+        "ls */",
         "ls /",
         "ls ../"
       ],
-      "answer": "ls * /",
-      "answer_mr": "ls * /",
+      "answer": "ls */",
+      "answer_mr": "ls */",
       "answer_letter": "B"
     },
     {
@@ -2015,19 +2015,19 @@
       "question": "Write the Linux command to remove all the permission to the user and group on the directory ‘software’?",
       "question_mr": "‘software’ या directory वरील user आणि group च्या सर्व परवानग्या काढून टाकण्यासाठी Linux कमांड कोणती?",
       "options": [
-        "chmod ug - rwx software",
+        "chmod ug-rwx software",
         "chmod ug - a software",
         "chmod ug - A software",
         "chmod ug - Rwx software"
       ],
       "options_mr": [
-        "chmod ug - rwx software",
+        "chmod ug-rwx software",
         "chmod ug - a software",
         "chmod ug - A software",
         "chmod ug - Rwx software"
       ],
-      "answer": "chmod ug - rwx software",
-      "answer_mr": "chmod ug - rwx software",
+      "answer": "chmod ug-rwx software",
+      "answer_mr": "chmod ug-rwx software",
       "answer_letter": "A"
     },
     {
@@ -2557,9 +2557,9 @@
         "लेटर्स (Letters)",
         "एन्व्हलप (Envelopes)"
       ],
-      "answer": "Envelopes",
-      "answer_mr": "एन्व्हलप (Envelopes)",
-      "answer_letter": "D"
+      "answer": "Memos",
+      "answer_mr": "मेमोज (Memos)",
+      "answer_letter": "A"
     },
     {
       "id": "112",
@@ -4123,9 +4123,9 @@
         "Formula (फॉर्म्युला)",
         "General (जनरल)"
       ],
-      "answer": "Range",
-      "answer_mr": "Range (रेंज)",
-      "answer_letter": "A"
+      "answer": "Union",
+      "answer_mr": "Union (युनियन)",
+      "answer_letter": "B"
     },
     {
       "id": "180",
@@ -5588,19 +5588,19 @@
       "question": "Which of the following is the correct format for if statement?",
       "question_mr": "if स्टेटमेंटसाठी खालीलपैकी कोणता फॉरमॅट बरोबर आहे?",
       "options": [
-        "If boolean expression then statement or compound statement else if boolean expression then statement or compound statement else statement or compound statement end if",
+        "IF boolean_expression THEN statement ELSEIF boolean_expression THEN statement ELSE statement END IF;",
         "If boolean expression then statement or compound statementelsif boolean expression then statement or compound statement else statement or compound statemented if",
         "If boolean expression then statement or compound statementelif boolean expression then statement or compound statement else statement or compound statemented if",
         "If boolean expression then statement or compound statement else statement or compound statement else statement or compound statemented if"
       ],
       "options_mr": [
-        "If boolean expression then statement or compound statement else if boolean expression then statement or compound statement else statement or compound statement end if",
+        "IF boolean_expression THEN statement ELSEIF boolean_expression THEN statement ELSE statement END IF;",
         "If boolean expression then statement or compound statementelsif boolean expression then statement or compound statement else statement or compound statemented if",
         "If boolean expression then statement or compound statementelif boolean expression then statement or compound statement else statement or compound statemented if",
         "If boolean expression then statement or compound statement else statement or compound statement else statement or compound statemented if"
       ],
-      "answer": "If boolean expression then statement or compound statement else if boolean expression then statement or compound statement else statement or compound statement end if",
-      "answer_mr": "If boolean expression then statement or compound statement else if boolean expression then statement or compound statement else statement or compound statement end if",
+      "answer": "IF boolean_expression THEN statement ELSEIF boolean_expression THEN statement ELSE statement END IF;",
+      "answer_mr": "IF boolean_expression THEN statement ELSEIF boolean_expression THEN statement ELSE statement END IF;",
       "answer_letter": "A"
     },
     {
@@ -5645,9 +5645,9 @@
         "डॉट रिप्रेझेंटेशन (Dot representation)",
         "कस्टमायझेशन (Customization)"
       ],
-      "answer": "Concatenation",
-      "answer_mr": "कॉन्कॅटिनेशन (Concatenation)",
-      "answer_letter": "B"
+      "answer": "Dot representation",
+      "answer_mr": "डॉट रिप्रेझेंटेशन (Dot representation)",
+      "answer_letter": "C"
     },
     {
       "id": "246",
@@ -6301,19 +6301,19 @@
       "question": "Which validation rule accepts only a - z letters for fields in Access?",
       "question_mr": "Access मधील फील्ड्ससाठी फक्त a - z अक्षरे स्वीकारणारा व्हॅलिडेशन रूल (validation rule) कोणता आहे?",
       "options": [
-        "Is null or NOT like “*[! a - z]*”",
+        "Is Null OR Not Like \"*[!a-z]*\"",
         "Is null or NOT like “*[a - z ]*”",
         "Is null or NOT like “*![a - z]*”",
         "Is null or NOT like “[! a - z]”"
       ],
       "options_mr": [
-        "Is null or NOT like “*[! a - z]*”",
+        "Is Null OR Not Like \"*[!a-z]*\"",
         "Is null or NOT like “*[a - z ]*”",
         "Is null or NOT like “*![a - z]*”",
         "Is null or NOT like “[! a - z]”"
       ],
-      "answer": "Is null or NOT like “*[! a - z]*”",
-      "answer_mr": "Is null or NOT like “*[! a - z]*”",
+      "answer": "Is Null OR Not Like \"*[!a-z]*\"",
+      "answer_mr": "Is Null OR Not Like \"*[!a-z]*\"",
       "answer_letter": "A"
     },
     {
@@ -6327,16 +6327,16 @@
         "Is Null or Not Like “*[ ! 0 - 9 ]*”",
         "Is Null or Not Like “[! 0 - 9]”",
         "Is Null or Not Like “*[0 - 9]*”",
-        "Is Null or Not Like “*[!0- 9]*”"
+        "Is Null OR Not Like \"*[!0-9]*\""
       ],
       "options_mr": [
         "Is Null or Not Like “*[ ! 0 - 9 ]*”",
         "Is Null or Not Like “[! 0 - 9]”",
         "Is Null or Not Like “*[0 - 9]*”",
-        "Is Null or Not Like “*[!0- 9]*”"
+        "Is Null OR Not Like \"*[!0-9]*\""
       ],
-      "answer": "Is Null or Not Like “*[!0- 9]*”",
-      "answer_mr": "Is Null or Not Like “*[!0- 9]*”",
+      "answer": "Is Null OR Not Like \"*[!0-9]*\"",
+      "answer_mr": "Is Null OR Not Like \"*[!0-9]*\"",
       "answer_letter": "D"
     },
     {
@@ -6390,23 +6390,23 @@
       "q_no": "42",
       "lesson": "Database Concepts, Queries & Joints and Functions",
       "lesson_mr": "डेटाबेस संकल्पना, क्वेरीज, जॉइन्स आणि फंक्शन्स (Database Concepts & SQL/Access)",
-      "question": "Which validation rule allows exactly digits for number fields in Access?",
-      "question_mr": "Access मधील नंबर फील्ड्ससाठी नेमक्या अंकांना (digits) परवानगी देणारा व्हॅलिडेशन रूल कोणता आहे?",
+      "question": "Which validation rule allows exactly 5 digits for number fields in Access?",
+      "question_mr": "Access मधील नंबर फील्ड्ससाठी नेमक्या 5 अंकांना (digits) परवानगी देणारा व्हॅलिडेशन रूल कोणता आहे?",
       "options": [
-        "Is Null or Between 100000 and 99999",
+        "Is Null or Between 10000 and 99999",
         "Is Null or Like “????”",
-        "Is Null or >= 0 AND< = 99999",
+        "Is Null or >= 0 AND <= 99999",
         "Is Null or < = 99999"
       ],
       "options_mr": [
-        "Is Null or Between 100000 and 99999",
+        "Is Null or Between 10000 and 99999",
         "Is Null or Like “????”",
-        "Is Null or >= 0 AND< = 99999",
+        "Is Null or >= 0 AND <= 99999",
         "Is Null or < = 99999"
       ],
-      "answer": "Is Null or >= 0 AND< = 99999",
-      "answer_mr": "Is Null or >= 0 AND< = 99999",
-      "answer_letter": "C"
+      "answer": "Is Null or Between 10000 and 99999",
+      "answer_mr": "Is Null or Between 10000 and 99999",
+      "answer_letter": "A"
     },
     {
       "id": "279",
@@ -6533,19 +6533,19 @@
       "question": "Which is an example for WAN?",
       "question_mr": "खालीलपैकी WAN चे उदाहरण कोणते आहे?",
       "options": [
-        "Ethernet",
+        "Internet",
         "Home network",
         "Campus network",
         "Bluetooth network"
       ],
       "options_mr": [
-        "इथरनेट (Ethernet)",
+        "इंटरनेट (Internet)",
         "होम नेटवर्क (Home network)",
         "कॅम्पस नेटवर्क (Campus network)",
         "ब्लूटूथ नेटवर्क (Bluetooth network)"
       ],
-      "answer": "Ethernet",
-      "answer_mr": "इथरनेट (Ethernet)",
+      "answer": "Internet",
+      "answer_mr": "इंटरनेट (Internet)",
       "answer_letter": "A"
     },
     {
@@ -7203,16 +7203,16 @@
         "Open Source Internet",
         "Open System Interaction",
         "Open Source Interconnection",
-        "Open System Interconnection"
+        "Open Systems Interconnection"
       ],
       "options_mr": [
         "ओपन सोर्स इंटरनेट (Open Source Internet)",
         "ओपन सिस्टीम इंटरॲक्शन (Open System Interaction)",
         "ओपन सोर्स इंटरकनेक्शन (Open Source Interconnection)",
-        "ओपन सिस्टीम इंटरकनेक्शन (Open System Interconnection)"
+        "Open Systems Interconnection"
       ],
-      "answer": "Open System Interconnection",
-      "answer_mr": "ओपन सिस्टीम इंटरकनेक्शन (Open System Interconnection)",
+      "answer": "Open Systems Interconnection",
+      "answer_mr": "Open Systems Interconnection",
       "answer_letter": "D"
     },
     {
@@ -7657,8 +7657,8 @@
       "q_no": "50",
       "lesson": "Network Communicating & Internet Concepts",
       "lesson_mr": "नेटवर्क कम्युनिकेशन आणि इंटरनेट संकल्पना (Networking & Internet)",
-      "question": "What is the purpose of the last three layers in OSI model?",
-      "question_mr": "OSI मॉडेलमधील शेवटच्या तीन लेयर्सचा उद्देश काय आहे?",
+      "question": "What is the purpose of the upper three layers (Layers 5–7) in the OSI model?",
+      "question_mr": "OSI मॉडेलमधील वरच्या तीन लेअर्सचा (Layers 5–7) उद्देश काय आहे?",
       "options": [
         "common application services",
         "data presentation within the end-user system",
@@ -7671,9 +7671,9 @@
         "नेटवर्कमधून ट्रॅफिक एंड सिस्टमपर्यंत पोहोचवणे",
         "एंड युजर अ‍ॅप्लिकेशन प्रक्रियेदरम्यान संवाद (dialogue) व्यवस्थापित करणे"
       ],
-      "answer": "passing traffic through the network to an end system",
-      "answer_mr": "नेटवर्कमधून ट्रॅफिक एंड सिस्टमपर्यंत पोहोचवणे",
-      "answer_letter": "C"
+      "answer": "common application services",
+      "answer_mr": "कॉमन अ‍ॅप्लिकेशन सेवा (common application services)",
+      "answer_letter": "A"
     },
     {
       "id": "334",
@@ -7939,18 +7939,18 @@
       "question_mr": "योग्य CSS सिंटॅक्स कोणता आहे?",
       "options": [
         "body: color = black;",
-        "body { color; black}",
+        "body { color: black; }",
         "{body: color : black;}",
         "{body : color = black;}"
       ],
       "options_mr": [
         "body: color = black;",
-        "body { color; black}",
+        "body { color: black; }",
         "{body: color : black;}",
         "{body : color = black;}"
       ],
-      "answer": "body { color; black}",
-      "answer_mr": "body { color; black}",
+      "answer": "body { color: black; }",
+      "answer_mr": "body { color: black; }",
       "answer_letter": "B"
     },
     {
@@ -8192,18 +8192,18 @@
       "question_mr": "वेब पेजला प्लेन कलर बॅकग्राउंड देण्यासाठी खालीलपैकी कोणता कोड वापरला जातो?",
       "options": [
         "<body bgcolor = “36, 2437”>",
-        "<body color = “#FF000”>",
-        "<body bgcolor = “#FF000”>",
+        "<body color = \"#FF0000\">",
+        "<body bgcolor = \"#FF0000\">",
         "<bgcolor = “blue”>"
       ],
       "options_mr": [
         "<body bgcolor = “36, 2437”>",
-        "<body color = “#FF000”>",
-        "<body bgcolor = “#FF000”>",
+        "<body color = \"#FF0000\">",
+        "<body bgcolor = \"#FF0000\">",
         "<bgcolor = “blue”>"
       ],
-      "answer": "<body bgcolor = “#FF000”>",
-      "answer_mr": "<body bgcolor = “#FF000”>",
+      "answer": "<body bgcolor = \"#FF0000\">",
+      "answer_mr": "<body bgcolor = \"#FF0000\">",
       "answer_letter": "C"
     },
     {
@@ -8306,19 +8306,19 @@
       "question": "What will be the output of the following HTML code? <html> <body> <p><strong>NIMI</strong></p> <p>CHENNAI</p> </body> </html>",
       "question_mr": "खालील HTML कोडचे आउटपुट काय असेल? <html> <body> <p><strong>NIMI</strong></p> <p>CHENNAI</p> </body> </html>",
       "options": [
-        "NIMI CHENNAI",
-        "NIMI CHENNAI",
-        "CHENNAI NIMI",
-        "CHENNAI NIMI"
+        "NIMI CHENNAI (plain, single line)",
+        "NIMI (bold) / CHENNAI (next paragraph)",
+        "CHENNAI NIMI (plain, single line)",
+        "CHENNAI (bold) / NIMI (next paragraph)"
       ],
       "options_mr": [
-        "NIMI CHENNAI",
-        "NIMI CHENNAI",
-        "CHENNAI NIMI",
-        "CHENNAI NIMI"
+        "NIMI CHENNAI (साधा मजकूर, एका ओळीत)",
+        "NIMI (बोल्ड) / CHENNAI (पुढील परिच्छेद)",
+        "CHENNAI NIMI (साधा मजकूर, एका ओळीत)",
+        "CHENNAI (बोल्ड) / NIMI (पुढील परिच्छेद)"
       ],
-      "answer": "NIMI CHENNAI",
-      "answer_mr": "NIMI CHENNAI",
+      "answer": "NIMI (bold) / CHENNAI (next paragraph)",
+      "answer_mr": "NIMI (बोल्ड) / CHENNAI (पुढील परिच्छेद)",
       "answer_letter": "B"
     },
     {
@@ -8386,9 +8386,9 @@
         "<img src>",
         "<image>"
       ],
-      "answer": "<img src>",
-      "answer_mr": "<img src>",
-      "answer_letter": "C"
+      "answer": "<img>",
+      "answer_mr": "<img>",
+      "answer_letter": "B"
     },
     {
       "id": "365",
@@ -8513,19 +8513,19 @@
       "question": "Which symbols starts with html comments?",
       "question_mr": "HTML कमेंट्स (comments) कोणत्या चिन्हांनी सुरू होतात?",
       "options": [
-        "<!",
+        "<!--",
         "</",
         "<#",
         "<\\"
       ],
       "options_mr": [
-        "<!",
+        "<!--",
         "</",
         "<#",
         "<\\"
       ],
-      "answer": "<!",
-      "answer_mr": "<!",
+      "answer": "<!--",
+      "answer_mr": "<!--",
       "answer_letter": "A"
     },
     {
@@ -8789,19 +8789,19 @@
       "question": "What is the correct html code for inserting a background image?",
       "question_mr": "बॅकग्राउंड इमेज (background image) टाकण्यासाठी अचूक HTML कोड कोणता आहे?",
       "options": [
-        "<body background = “image jpg”>",
+        "<body background = \"image.jpg\">",
         "<body = “image.jpg”>",
         "<background = “image.jpg”>",
         "<body background = image.jpg>"
       ],
       "options_mr": [
-        "<body background = “image jpg”>",
+        "<body background = \"image.jpg\">",
         "<body = “image.jpg”>",
         "<background = “image.jpg”>",
         "<body background = image.jpg>"
       ],
-      "answer": "<body background = “image jpg”>",
-      "answer_mr": "<body background = “image jpg”>",
+      "answer": "<body background = \"image.jpg\">",
+      "answer_mr": "<body background = \"image.jpg\">",
       "answer_letter": "A"
     },
     {
@@ -8881,19 +8881,19 @@
       "question": "What is the output of the following html code?\n<html>\n<body>\n<p>NIMI<sup>CHENNAI</sup></p>\n</body>\n</html>",
       "question_mr": "खालील HTML कोडचे आउटपुट काय असेल?\n<html>\n<body>\n<p>NIMI<sup>CHENNAI</sup></p>\n</body>\n</html>",
       "options": [
-        "NIMICHENNAI",
+        "NIMI^(CHENNAI) [CHENNAI in superscript]",
         "NIMI chennai",
         "NIMI CHENNAI",
         "NIMI - CHENNAI"
       ],
       "options_mr": [
-        "NIMICHENNAI",
+        "NIMI^(CHENNAI) [CHENNAI सुपरस्क्रिप्टमध्ये]",
         "NIMI chennai",
         "NIMI CHENNAI",
         "NIMI - CHENNAI"
       ],
-      "answer": "NIMICHENNAI",
-      "answer_mr": "NIMICHENNAI",
+      "answer": "NIMI^(CHENNAI) [CHENNAI in superscript]",
+      "answer_mr": "NIMI^(CHENNAI) [CHENNAI सुपरस्क्रिप्टमध्ये]",
       "answer_letter": "A"
     },
     {
@@ -8904,19 +8904,19 @@
       "question": "How will the following html code appear in the\nbrowser?\n<html>\n<body>\n<h1> my first heading</h1>\n<p>my first paragraph</p>\n</body>\n</html>",
       "question_mr": "खालील HTML कोड ब्राउझरमध्ये कसा दिसेल?\n<html>\n<body>\n<h1> my first heading</h1>\n<p>my first paragraph</p>\n</body>\n</html>",
       "options": [
-        "my first heading my first paragraph",
-        "My first heading My first paragraph",
-        "My first heading My first paragraph",
-        "My first heading My first paragraph"
+        "my first heading (large heading) / my first paragraph (normal text)",
+        "My first heading (normal text) / My first paragraph (large heading)",
+        "MY FIRST HEADING / MY FIRST PARAGRAPH (all uppercase)",
+        "my first heading my first paragraph (single plain line)"
       ],
       "options_mr": [
-        "my first heading my first paragraph",
-        "My first heading My first paragraph",
-        "My first heading My first paragraph",
-        "My first heading My first paragraph"
+        "my first heading (मोठे शीर्षक) / my first paragraph (साधा मजकूर)",
+        "My first heading (साधा मजकूर) / My first paragraph (मोठे शीर्षक)",
+        "MY FIRST HEADING / MY FIRST PARAGRAPH (सर्व कॅपिटल अक्षरे)",
+        "my first heading my first paragraph (एकाच ओळीत साधा मजकूर)"
       ],
-      "answer": "my first heading my first paragraph",
-      "answer_mr": "my first heading my first paragraph",
+      "answer": "my first heading (large heading) / my first paragraph (normal text)",
+      "answer_mr": "my first heading (मोठे शीर्षक) / my first paragraph (साधा मजकूर)",
       "answer_letter": "A"
     }
   ],
@@ -9366,19 +9366,19 @@
       "question": "Which JavaScript is use to write into an alert box?",
       "question_mr": "Alert box मध्ये मजकूर लिहिण्यासाठी कोणती JavaScript पद्धत वापरली जाते?",
       "options": [
-        "windows.alertHTML()",
-        "windows.alert()",
-        "windows.alertBOX()",
-        "windows.alertCONTENT()"
+        "window.alertHTML()",
+        "window.alert()",
+        "window.alertBOX()",
+        "window.alertCONTENT()"
       ],
       "options_mr": [
-        "windows.alertHTML()",
-        "windows.alert()",
-        "windows.alertBOX()",
-        "windows.alertCONTENT()"
+        "window.alertHTML()",
+        "window.alert()",
+        "window.alertBOX()",
+        "window.alertCONTENT()"
       ],
-      "answer": "windows.alert()",
-      "answer_mr": "windows.alert()",
+      "answer": "window.alert()",
+      "answer_mr": "window.alert()",
       "answer_letter": "B"
     },
     {
@@ -9598,17 +9598,17 @@
       "options": [
         "Width()",
         "Screen width()",
-        "Screen.width()",
+        "screen.width",
         "Width.screen()"
       ],
       "options_mr": [
         "Width()",
         "Screen width()",
-        "Screen.width()",
+        "screen.width",
         "Width.screen()"
       ],
-      "answer": "Screen.width()",
-      "answer_mr": "Screen.width()",
+      "answer": "screen.width",
+      "answer_mr": "screen.width",
       "answer_letter": "C"
     },
     {
@@ -9860,9 +9860,9 @@
         "String()",
         "to string()"
       ],
-      "answer": "to string()",
-      "answer_mr": "to string()",
-      "answer_letter": "D"
+      "answer": "String()",
+      "answer_mr": "String()",
+      "answer_letter": "C"
     },
     {
       "id": "429",
@@ -10366,9 +10366,9 @@
         "Web server (वेब सर्व्हर)",
         "Database server (डेटाबेस सर्व्हर)"
       ],
-      "answer": "Network server",
-      "answer_mr": "Network server (नेटवर्क सर्व्हर)",
-      "answer_letter": "A"
+      "answer": "Web server",
+      "answer_mr": "Web server (वेब सर्व्हर)",
+      "answer_letter": "C"
     },
     {
       "id": "451",
@@ -10818,16 +10818,16 @@
         "Move()",
         "Move to()",
         "Window move()",
-        "Window.move to()"
+        "window.moveTo(x, y)"
       ],
       "options_mr": [
         "Move()",
         "Move to()",
         "Window move()",
-        "Window.move to()"
+        "window.moveTo(x, y)"
       ],
-      "answer": "Window.move to()",
-      "answer_mr": "Window.move to()",
+      "answer": "window.moveTo(x, y)",
+      "answer_mr": "window.moveTo(x, y)",
       "answer_letter": "D"
     },
     {
@@ -10840,17 +10840,17 @@
       "options": [
         "href()",
         "< herf >",
-        "Location . herf",
+        "location.href",
         "herf . Location"
       ],
       "options_mr": [
         "href()",
         "< herf >",
-        "Location . herf",
+        "location.href",
         "herf . Location"
       ],
-      "answer": "Location . herf",
-      "answer_mr": "Location . herf",
+      "answer": "location.href",
+      "answer_mr": "location.href",
       "answer_letter": "C"
     },
     {
@@ -10941,17 +10941,17 @@
         "No",
         "Yes"
       ],
-      "answer": "Yes",
-      "answer_mr": "Yes",
-      "answer_letter": "D"
+      "answer": "No",
+      "answer_mr": "No",
+      "answer_letter": "C"
     },
     {
       "id": "476",
       "q_no": "89",
       "lesson": "Introduction to JavaScript",
       "lesson_mr": "जावास्क्रिप्टची ओळख (Introduction to JavaScript)",
-      "question": "What is the output of the following javascript\ncode?\nvar x = “ ITI “;\nvar y = “ GOVT “;\nvar o = y concat (x)\ndocument.write (o);",
-      "question_mr": "खालील JavaScript कोडचे आउटपुट काय येईल?\nvar x = “ ITI “;\nvar y = “ GOVT “;\nvar o = y concat (x)\ndocument.write (o);",
+      "question": "What is the output of the following JavaScript code?\nvar x = \"ITI\";\nvar y = \"GOVT \";\nvar o = y.concat(x);\ndocument.write(o);",
+      "question_mr": "खालील JavaScript कोडचे आउटपुट काय येईल?\nvar x = \"ITI\";\nvar y = \"GOVT \";\nvar o = y.concat(x);\ndocument.write(o);",
       "options": [
         "ITI GOVT",
         "ITIGOVT",
@@ -10973,8 +10973,8 @@
       "q_no": "90",
       "lesson": "Introduction to JavaScript",
       "lesson_mr": "जावास्क्रिप्टची ओळख (Introduction to JavaScript)",
-      "question": "What is the output of the following javascript\ncode?\nvar name = “ Kanya Kumari” ;\nvar x = name.substr(8,2);\ndocument. write (x);",
-      "question_mr": "खालील JavaScript कोडचे आउटपुट काय येईल?\nvar name = “ Kanya Kumari” ;\nvar x = name.substr(8,2);\ndocument. write (x);",
+      "question": "What is the output of the following JavaScript code?\nvar name = \"Kanya Kumari\";\nvar x = name.substr(8,2);\ndocument.write(x);",
+      "question_mr": "खालील JavaScript कोडचे आउटपुट काय येईल?\nvar name = \"Kanya Kumari\";\nvar x = name.substr(8,2);\ndocument.write(x);",
       "options": [
         "um",
         "ma",
@@ -10987,9 +10987,9 @@
         "ar",
         "Ku"
       ],
-      "answer": "um",
-      "answer_mr": "um",
-      "answer_letter": "A"
+      "answer": "ma",
+      "answer_mr": "ma",
+      "answer_letter": "B"
     }
   ],
   "Advanced Excel Concepts": [
@@ -11162,19 +11162,19 @@
       "question": "What is the correct formula for this?",
       "question_mr": "यासाठी अचूक फॉर्म्युला कोणता आहे?",
       "options": [
-        "=HLOOKUP((A4,A1:F1,2,FALSE)",
-        "=VLOOKUP((B4,A1:F1,2,TRUE)",
-        "=HLOOKUP((A4,A1:F1,2,TRUE)",
-        "=VLOOKUP((A4,A1:F1,2,FALSE)"
+        "=HLOOKUP(A4,A1:F2,2,FALSE)",
+        "=VLOOKUP(B4,A1:F2,2,TRUE)",
+        "=HLOOKUP(A4,A1:F2,2,TRUE)",
+        "=VLOOKUP(A4,A1:F2,2,FALSE)"
       ],
       "options_mr": [
-        "=HLOOKUP((A4,A1:F1,2,FALSE)",
-        "=VLOOKUP((B4,A1:F1,2,TRUE)",
-        "=HLOOKUP((A4,A1:F1,2,TRUE)",
-        "=VLOOKUP((A4,A1:F1,2,FALSE)"
+        "=HLOOKUP(A4,A1:F2,2,FALSE)",
+        "=VLOOKUP(B4,A1:F2,2,TRUE)",
+        "=HLOOKUP(A4,A1:F2,2,TRUE)",
+        "=VLOOKUP(A4,A1:F2,2,FALSE)"
       ],
-      "answer": "=HLOOKUP((A4,A1:F1,2,FALSE)",
-      "answer_mr": "=HLOOKUP((A4,A1:F1,2,FALSE)",
+      "answer": "=HLOOKUP(A4,A1:F2,2,FALSE)",
+      "answer_mr": "=HLOOKUP(A4,A1:F2,2,FALSE)",
       "answer_letter": "A"
     },
     {
@@ -11300,19 +11300,19 @@
       "question": "Which of the accompanying Data Category settings can be utilized for mapping information to geographic areas in Power BI?",
       "question_mr": "Power BI मध्ये माहितीला भौगोलिक क्षेत्रांशी (geographic areas) मॅप करण्यासाठी खालीलपैकी कोणती Data Category सेटिंग वापरली जाऊ शकते?",
       "options": [
-        "Scope and Longitude (e.g. 47.6080, – 122.3351)",
+        "Latitude and Longitude (e.g. 47.6080, -122.3351)",
         "An address (e.g. 1 Microsoft Way, Redmond, WA 98052)",
         "A city (e.g. London)",
         "A place (e.g. Logan International Airport)"
       ],
       "options_mr": [
-        "Scope आणि Longitude (उदा. 47.6080, – 122.3351)",
+        "अक्षांश आणि रेखांश (Latitude and Longitude) (उदा. 47.6080, -122.3351)",
         "पत्ता (उदा. 1 Microsoft Way, Redmond, WA 98052)",
         "शहर (उदा. London)",
         "ठिकाण (उदा. Logan International Airport)"
       ],
-      "answer": "Scope and Longitude (e.g. 47.6080, – 122.3351)",
-      "answer_mr": "Scope आणि Longitude (उदा. 47.6080, – 122.3351)",
+      "answer": "Latitude and Longitude (e.g. 47.6080, -122.3351)",
+      "answer_mr": "अक्षांश आणि रेखांश (Latitude and Longitude) (उदा. 47.6080, -122.3351)",
       "answer_letter": "A"
     },
     {
@@ -11357,9 +11357,9 @@
         "Power Pivot",
         "Power Query किंवा Power Pivot यापैकी एकामधून"
       ],
-      "answer": "Power Query",
-      "answer_mr": "Power Query",
-      "answer_letter": "B"
+      "answer": "Either Power Query or Power Pivot",
+      "answer_mr": "Power Query किंवा Power Pivot यापैकी एकामधून",
+      "answer_letter": "D"
     },
     {
       "id": "494",
@@ -11934,9 +11934,9 @@
         "g2c",
         "g2b"
       ],
-      "answer": "g2c",
-      "answer_mr": "g2c",
-      "answer_letter": "C"
+      "answer": "b2b",
+      "answer_mr": "b2b",
+      "answer_letter": "A"
     },
     {
       "id": "519",
@@ -12388,7 +12388,7 @@
         "Bailable",
         "Non-bailable",
         "Non-cognizable",
-        "No punishment wihtout law"
+        "No punishment without law"
       ],
       "options_mr": [
         "जामीनपात्र (Bailable)",
@@ -12396,9 +12396,9 @@
         "अदखलपात्र (Non-cognizable)",
         "कायद्याशिवाय शिक्षा नाही (No punishment without law)"
       ],
-      "answer": "Non-bailable",
-      "answer_mr": "अजामीनपात्र (Non-bailable)",
-      "answer_letter": "B"
+      "answer": "Bailable",
+      "answer_mr": "जामीनपात्र (Bailable)",
+      "answer_letter": "A"
     },
     {
       "id": "539",
@@ -13310,18 +13310,18 @@
       "question_mr": "खालील Python कोडचे आउटपुट काय येईल? i = 0 while i < 5: print(i) i += 1 if i == 3: break else: print(0)",
       "options": [
         "0 1 2 0",
-        "2000 1 2",
+        "0 1 2",
         "1 2",
         "error"
       ],
       "options_mr": [
         "0 1 2 0",
-        "2000 1 2",
+        "0 1 2",
         "1 2",
         "error"
       ],
-      "answer": "2000 1 2",
-      "answer_mr": "2000 1 2",
+      "answer": "0 1 2",
+      "answer_mr": "0 1 2",
       "answer_letter": "B"
     },
     {
@@ -13504,9 +13504,9 @@
         "A आणि B दोन्ही",
         "5 is greater than 11"
       ],
-      "answer": "Both A and B",
-      "answer_mr": "A आणि B दोन्ही",
-      "answer_letter": "C"
+      "answer": "No output",
+      "answer_mr": "कोणतेही आउटपुट नाही (No output)",
+      "answer_letter": "A"
     },
     {
       "id": "587",
@@ -13516,13 +13516,13 @@
       "question": "a = int(input(\"Enter an integer: \")) b = int(input(\"Enter an integer: \")) if a <= 0: b = b +1 else: a = a + 1",
       "question_mr": "खालील Python कोडसाठी कोणते विधान योग्य आहे? a = int(input(\"Enter an integer: \")) b = int(input(\"Enter an integer: \")) if a <= 0: b = b +1 else: a = a + 1",
       "options": [
-        "if inputted number is a negative integer then b = b +1",
+        "if inputted number is a non-positive integer (<= 0) then b = b + 1",
         "if inputted number is a positive integer then a = a +1",
         "Both A and B",
         "No output"
       ],
       "options_mr": [
-        "जर इनपुट केलेली संख्या ऋण पूर्णांक (negative integer) असेल तर b = b + 1 होईल",
+        "जर इनपुट संख्या शून्य किंवा ऋण पूर्णांक (<= 0) असेल, तर b = b + 1",
         "जर इनपुट केलेली संख्या धन पूर्णांक (positive integer) असेल तर a = a + 1 होईल",
         "A आणि B दोन्ही",
         "कोणतेही आउटपुट नाही (No output)"
@@ -13748,17 +13748,17 @@
       "options": [
         "Error",
         "None",
-        "0",
-        "1"
+        "False",
+        "True"
       ],
       "options_mr": [
         "Error",
         "None",
-        "0",
-        "1"
+        "False",
+        "True"
       ],
-      "answer": "1",
-      "answer_mr": "1",
+      "answer": "True",
+      "answer_mr": "True",
       "answer_letter": "D"
     },
     {
@@ -13766,16 +13766,16 @@
       "q_no": "22",
       "lesson": "Elective-1 Programming language (Python)",
       "lesson_mr": "प्रोग्रामिंग भाषा - पायथन (Python Programming)",
-      "question": "What will be the output of the following Python code if the system date is 18th August, 2016? tday=datetime.date.today() print(tday.month())",
-      "question_mr": "जर सिस्टीमची तारीख 18 ऑगस्ट 2016 असेल, तर खालील Python कोडचे आउटपुट काय येईल? tday=datetime.date.today() print(tday.month())",
+      "question": "What will be the output of the following Python code if the system date is 18th August, 2016?\nimport datetime\ntday = datetime.date.today()\nprint(tday.month)",
+      "question_mr": "जर सिस्टीमची तारीख 18 ऑगस्ट 2016 असेल, तर खालील Python कोडचे आउटपुट काय येईल?\nimport datetime\ntday = datetime.date.today()\nprint(tday.month)",
       "options": [
-        "8",
+        "18",
         "8",
         "August",
         "Aug"
       ],
       "options_mr": [
-        "8",
+        "18",
         "8",
         "August",
         "Aug"
@@ -13789,8 +13789,8 @@
       "q_no": "23",
       "lesson": "Elective-1 Programming language (Python)",
       "lesson_mr": "प्रोग्रामिंग भाषा - पायथन (Python Programming)",
-      "question": "def f(x): def f1(*args, **kwargs): print(\"Sanfoundry\") return x(*args, **kwargs) return f1",
-      "question_mr": "खालील Python कोडमधील f1 हे फंक्शन किती आर्ग्युमेंट्स (arguments) स्वीकारू शकते? def f(x): def f1(*args, **kwargs): print(\"Sanfoundry\") return x(*args, **kwargs) return f1",
+      "question": "How many arguments can the function f1 accept in the following Python code? def f(x): def f1(*args, **kwargs): print(\"Sanfoundry\") return x(*args, **kwargs) return f1",
+      "question_mr": "खालील Python कोडमध्ये f1 हे फंक्शन किती आर्ग्युमेंट्स (arguments) स्वीकारू शकते? def f(x): def f1(*args, **kwargs): print(\"Sanfoundry\") return x(*args, **kwargs) return f1",
       "options": [
         "any number of",
         "0",
@@ -13815,19 +13815,19 @@
       "question": "What will be the output of the following Python code snippet? 1)d = {\"john\":40, \"peter\":45} 2)\"john\" in d",
       "question_mr": "खालील Python कोड स्निपेटचे आउटपुट काय येईल? 1)d = {\"john\":40, \"peter\":45} 2)\"john\" in d",
       "options": [
-        "1",
-        "0",
+        "True",
+        "False",
         "None",
         "Error"
       ],
       "options_mr": [
-        "1",
-        "0",
+        "True",
+        "False",
         "None",
         "Error"
       ],
-      "answer": "1",
-      "answer_mr": "1",
+      "answer": "True",
+      "answer_mr": "True",
       "answer_letter": "A"
     },
     {
@@ -13858,8 +13858,8 @@
       "q_no": "26",
       "lesson": "Elective-1 Programming language (Python)",
       "lesson_mr": "प्रोग्रामिंग भाषा - पायथन (Python Programming)",
-      "question": "What will be the output of the following? 'lst=['Python', 'Java', 'C++'] 1st.insert(len(L1),'SQL') print(lst)",
-      "question_mr": "खालील Python कोडचे आउटपुट (output) काय असेल? 'lst=['Python', 'Java', 'C++'] 1st.insert(len(L1),'SQL') print(lst)",
+      "question": "What will be the output of the following? lst=['Python', 'Java', 'C++']; lst.insert(len(lst), 'SQL'); print(lst)",
+      "question_mr": "खालील Python कोडचे आउटपुट (output) काय असेल? lst=['Python', 'Java', 'C++']; lst.insert(len(lst), 'SQL'); print(lst)",
       "options": [
         "['Python', 'Java', 'C++', 'SQL']",
         "['SQL', 'Python', 'Java', 'C++']",
@@ -14042,8 +14042,8 @@
       "q_no": "34",
       "lesson": "Elective-1 Programming language (Python)",
       "lesson_mr": "प्रोग्रामिंग भाषा - पायथन (Python Programming)",
-      "question": "If ['one', 'four', 'three', 'two'] is a list object, the sort() function will return _____.",
-      "question_mr": "जर ['one', 'four', 'three', 'two'] हा एक लिस्ट ऑब्जेक्ट (list object) असेल, तर sort() फंक्शन _____ परत करेल.",
+      "question": "If ['one', 'four', 'three', 'two'] is a list object, after calling sort() the list will become _____.",
+      "question_mr": "जर ['one', 'four', 'three', 'two'] हा एक लिस्ट ऑब्जेक्ट (list object) असेल, तर sort() फंक्शन वापरल्यानंतर लिस्ट _____ होईल.",
       "options": [
         "['four', 'three', 'two', 'one']",
         "['one', 'two', 'three', 'four']",
@@ -14232,16 +14232,16 @@
         "F F",
         "15 15",
         "f f",
-        "f F"
+        "f, F"
       ],
       "options_mr": [
         "F F",
         "15 15",
         "f f",
-        "f F"
+        "f, F"
       ],
-      "answer": "f F",
-      "answer_mr": "f F",
+      "answer": "f, F",
+      "answer_mr": "f, F",
       "answer_letter": "D"
     },
     {
@@ -14263,9 +14263,9 @@
         "Python कोड फक्त compiled असतो",
         "Python कोड फक्त interpreted असतो"
       ],
-      "answer": "Python code is neither compiled nor interpreted",
-      "answer_mr": "Python कोड compiled ही नसतो आणि interpreted ही नसतो",
-      "answer_letter": "B"
+      "answer": "Python code is both compiled and interpreted",
+      "answer_mr": "Python कोड compiled आणि interpreted दोन्ही प्रकारे चालतो",
+      "answer_letter": "A"
     },
     {
       "id": "620",
