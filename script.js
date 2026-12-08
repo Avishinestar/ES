@@ -65,7 +65,6 @@ const PASSING_PERCENTAGE = 40;
 const TEST_DURATION_MINUTES = 45;
 const TEST_DURATION_SECONDS = TEST_DURATION_MINUTES * 60; // 2700 seconds
 const MAX_VIOLATIONS = 3;
-const MAX_ATTEMPTS_PER_TEST = 1;
 const INSTRUCTOR_RESET_PIN = '2026';
 const ATTEMPTS_STORAGE_KEY = 'onlinemcq_attempts_v1';
 const HISTORY_STORAGE_KEY = 'onlinemcq_results_history_v1';
@@ -784,9 +783,7 @@ function renderModules() {
 function createModuleCard(moduleKey, partIndex, titleMr, titleEn, count, partLabel, onClickHandler, mode = currentTestMode) {
     const grid = document.getElementById('module-grid');
     const card = document.createElement('div');
-    const attemptsUsed = getAttemptsCount(moduleKey, partIndex, mode);
-    const isLocked = attemptsUsed >= MAX_ATTEMPTS_PER_TEST;
-    card.className = `module-card${isLocked ? ' module-locked' : ''}`;
+    card.className = 'module-card';
 
     let titleHtml = '';
     const safeMr = escapeHtml(titleMr);
@@ -804,20 +801,13 @@ function createModuleCard(moduleKey, partIndex, titleMr, titleEn, count, partLab
         `;
     }
 
-    const attemptBadgeHtml = isLocked
-        ? `<span class="module-attempt-badge locked">🔒 प्रयत्न पूर्ण (${attemptsUsed}/${MAX_ATTEMPTS_PER_TEST})</span>`
-        : `<span class="module-attempt-badge">प्रयत्न: ${attemptsUsed} / ${MAX_ATTEMPTS_PER_TEST}</span>`;
-
     card.innerHTML = `
         <div>
             ${titleHtml}
         </div>
         <div class="module-meta-row">
             <span class="module-count-badge">📝 ${count} प्रश्न | ⏱️ ४५ मि. (45 Mins)</span>
-            <span class="module-badge-tag">${isLocked ? 'मर्यादा पूर्ण 🔒' : 'सुरु करा ➔'}</span>
-        </div>
-        <div class="module-attempt-row">
-            ${attemptBadgeHtml}
+            <span class="module-badge-tag">सुरु करा ➔</span>
         </div>
     `;
     card.onclick = onClickHandler;
@@ -826,11 +816,6 @@ function createModuleCard(moduleKey, partIndex, titleMr, titleEn, count, partLab
 
 // Trainee Modal Management with Install & Version Check on Test Selection
 async function promptTraineeModal(moduleKey, partIndex = 0, titleMr = '', titleEn = '', mode = currentTestMode) {
-    if (getAttemptsCount(moduleKey, partIndex, mode) >= MAX_ATTEMPTS_PER_TEST) {
-        showAttemptLimitModal(titleMr || moduleKey);
-        return;
-    }
-
     // Check installed status & live latest version when user selects a test
     await Promise.all([fetchLatestAppVersion(), detectBrowserInstalledApps()]);
 
@@ -858,11 +843,6 @@ async function promptTraineeModal(moduleKey, partIndex = 0, titleMr = '', titleE
 }
 
 function openTraineeModalDirect(moduleKey, partIndex = 0, titleMr = '', titleEn = '', mode = currentTestMode) {
-    if (getAttemptsCount(moduleKey, partIndex, mode) >= MAX_ATTEMPTS_PER_TEST) {
-        showAttemptLimitModal(titleMr || moduleKey);
-        return;
-    }
-
     pendingTestConfig = { moduleKey, partIndex, titleMr, titleEn, mode };
     
     const overlay = document.getElementById('trainee-modal-overlay');
@@ -1012,12 +992,6 @@ function handleTraineeSubmit(event) {
 
 // Start Test
 function startTest(moduleKey, partIndex = 0, mode = currentTestMode) {
-    if (getAttemptsCount(moduleKey, partIndex, mode) >= MAX_ATTEMPTS_PER_TEST) {
-        const modTitleMr = (modulesMeta[moduleKey] && modulesMeta[moduleKey].name_mr) || moduleKey;
-        showAttemptLimitModal(modTitleMr);
-        return;
-    }
-
     currentView = 'test';
     currentModuleKey = moduleKey;
     currentPartIndex = partIndex;
@@ -1336,8 +1310,6 @@ function renderResultScreen(score, total) {
     const partSuffix = currentTestModeSnapshot === 'chapter'
         ? ' (Chapter Exam)'
         : (currentPartIndex > 0 ? ` (Part ${currentPartIndex + 1})` : '');
-    const attemptsUsed = getAttemptsCount(currentModuleKey, currentPartIndex, currentTestModeSnapshot);
-    const canRetake = attemptsUsed < MAX_ATTEMPTS_PER_TEST;
     let autoSubmitBannerHtml = '';
     if (lastAutoSubmitReason === 'violations') {
         autoSubmitBannerHtml = `<div class="auto-submit-banner">🚨 ३ वेळा परीक्षा नियम भंग (टॅब बदल / फुलस्क्रीन बाहेर) झाल्यामुळे चाचणी आपोआप सबमिट झाली आहे. (Auto-submitted after ${MAX_VIOLATIONS} proctoring violations.)</div>`;
@@ -1490,7 +1462,7 @@ function renderResultScreen(score, total) {
                     <button class="btn btn-primary" onclick="renderModules()">
                         <span>📚</span> सर्व मॉड्यूल्स पहा (All Modules)
                     </button>
-                    ${canRetake ? `<button class="btn btn-secondary" onclick="startTest(currentModuleKey, currentPartIndex, currentTestModeSnapshot)"><span>🔄</span> ही चाचणी पुन्हा द्या (Retake)</button>` : ''}
+                    <button class="btn btn-secondary" onclick="startTest(currentModuleKey, currentPartIndex, currentTestModeSnapshot)"><span>🔄</span> ही चाचणी पुन्हा द्या (Retake)</button>
                 </div>
             </div>
 
@@ -2012,30 +1984,13 @@ function requestExitConfirmation() {
         title: 'चाचणीतून बाहेर पडायचे का? / Exit Test?',
         subtitle: 'कृपया खात्री करा (Please Confirm)',
         bodyHtml: `
-            <p>तुम्ही चाचणी अर्धवट सोडून बाहेर पडत आहात. तुमची सर्व उत्तरे पुसली जातील आणि हा प्रयत्न वापरलेला मानला जाईल.</p>
-            <p style="margin-top:0.5rem; color:var(--text-muted); font-size:0.88rem;">Exiting now will discard your current progress and still consume this attempt.</p>
+            <p>तुम्ही चाचणी अर्धवट सोडून बाहेर पडत आहात. तुमची सर्व उत्तरे पुसली जातील. तुम्ही ही सराव चाचणी कधीही पुन्हा देऊ शकता.</p>
+            <p style="margin-top:0.5rem; color:var(--text-muted); font-size:0.88rem;">Exiting now will discard your current progress. You can retake this practice test anytime.</p>
         `,
         okText: 'होय, बाहेर पडा (Confirm Exit)',
         cancelText: 'चाचणी सुरू ठेवा (Stay)',
         onConfirm: () => {
             exitTestToModules();
-        }
-    });
-}
-
-function showAttemptLimitModal(titleText) {
-    openConfirmModal({
-        icon: '🔒',
-        title: 'प्रयत्न मर्यादा पूर्ण / Attempt Limit Reached',
-        subtitle: titleText,
-        bodyHtml: `
-            <p>या चाचणीसाठी कमाल <strong>${MAX_ATTEMPTS_PER_TEST}</strong> प्रयत्न मर्यादा पूर्ण झाली आहे.</p>
-            <p style="margin-top:0.5rem; color:var(--text-muted); font-size:0.88rem;">You have reached the maximum allowed attempts (${MAX_ATTEMPTS_PER_TEST}) for this module/part. Check your previous score in Attempt History or ask your instructor to reset.</p>
-        `,
-        okText: '📊 निकाल पहा (View History)',
-        cancelText: 'बंद करा (Close)',
-        onConfirm: () => {
-            openHistoryModal();
         }
     });
 }
@@ -2098,14 +2053,14 @@ function promptInstructorReset() {
     openConfirmModal({
         icon: '🔐',
         title: 'प्रशिक्षक रीसेट / Instructor Reset',
-        subtitle: 'सर्व प्रयत्न व स्थानिक निकाल पुसण्यासाठी PIN टाका.',
+        subtitle: 'सर्व सराव नोंदी व स्थानिक निकाल पुसण्यासाठी PIN टाका.',
         bodyHtml: `
-            <p style="margin-bottom:0.65rem;">स्थानिक डिव्हाइसवरील प्रयत्न मर्यादा आणि निकाल इतिहास रीसेट करण्यासाठी प्रशिक्षक PIN प्रविष्ट करा:</p>
+            <p style="margin-bottom:0.65rem;">स्थानिक डिव्हाइसवरील सराव प्रयत्न नोंदी आणि निकाल इतिहास रीसेट करण्यासाठी प्रशिक्षक PIN प्रविष्ट करा:</p>
             <input type="password" id="instructor-pin-input" placeholder="Enter Instructor PIN" autocomplete="off"
                 style="width:100%; padding:0.7rem 0.9rem; border-radius:0.75rem; border:1px solid var(--border); background:rgba(15,23,42,0.8); color:#fff; font-size:1rem;">
             <p id="instructor-pin-error" style="color:#f87171; font-size:0.85rem; margin-top:0.45rem; display:none;">चुकीचा PIN! कृपया पुन्हा प्रयत्न करा. (Incorrect PIN.)</p>
         `,
-        okText: 'रीसेट करा (Reset Attempts)',
+        okText: 'रीसेट करा (Reset History)',
         cancelText: 'रद्द करा (Cancel)',
         onConfirm: () => {
             const input = document.getElementById('instructor-pin-input');
@@ -2119,7 +2074,7 @@ function promptInstructorReset() {
             localStorage.removeItem(HISTORY_STORAGE_KEY);
             closeHistoryModal();
             renderModules();
-            showExamToast('✅ सर्व प्रयत्न मर्यादा रीसेट केल्या आहेत (Attempts reset).');
+            showExamToast('✅ सर्व सराव नोंदी व निकाल इतिहास रीसेट केले आहेत (History reset).');
             return true;
         }
     });
