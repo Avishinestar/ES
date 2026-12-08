@@ -3,7 +3,7 @@
 // State
 let allModules = {};
 let modulesMeta = {};
-let currentTrade = 'es'; // 'es' | 'copa'
+let currentTrade = 'copa'; // 'copa' | 'es'
 let currentTestMode = 'part'; // 'part' | 'chapter'
 let currentTestModeSnapshot = 'part';
 let tradeDataCache = {}; // { es: { modules, meta }, copa: { modules, meta } }
@@ -57,7 +57,7 @@ let currentTrainee = {
 };
 let pendingTestConfig = null;
 
-const APP_VERSION = '1.1.4';
+const APP_VERSION = '1.1.5';
 const PWA_INSTALLED_KEY = 'pwa_installed';
 const PWA_INSTALLED_VERSION_KEY = 'pwa_installed_version';
 const QUESTIONS_PER_TEST = 25;
@@ -84,7 +84,7 @@ function escapeHtml(str) {
 }
 
 async function loadTradeData(tradeKey) {
-    const cfg = TRADE_CONFIGS[tradeKey] || TRADE_CONFIGS.es;
+    const cfg = TRADE_CONFIGS[tradeKey] || TRADE_CONFIGS.copa;
     if (tradeDataCache[cfg.id]) {
         return tradeDataCache[cfg.id];
     }
@@ -112,16 +112,21 @@ async function loadTradeData(tradeKey) {
 // Initialization
 document.addEventListener('DOMContentLoaded', async () => {
     try {
-        const data = await loadTradeData('es');
+        document.querySelectorAll('.trade-pill[data-trade]').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-trade') === currentTrade);
+        });
+
+        const data = await loadTradeData(currentTrade);
         allModules = data.modules;
         modulesMeta = data.meta;
 
         renderModules();
+        syncVersionBadges();
         initGSAPAmbientAnimations();
         checkPwaInstallOnLoad();
 
-        // Preload COPA bank in background for instant switching
-        loadTradeData('copa').catch(() => {});
+        // Preload Employability Skills bank in background for instant switching
+        loadTradeData('es').catch(() => {});
     } catch (error) {
         if (moduleGrid) {
             moduleGrid.innerHTML = `
@@ -631,6 +636,7 @@ async function setTrade(tradeKey) {
 
     try {
         const data = await loadTradeData(tradeKey);
+        if (currentTrade !== tradeKey) return;
         allModules = data.modules;
         modulesMeta = data.meta;
         renderModules();
@@ -671,7 +677,7 @@ function setLanguage(lang) {
 // Module Rendering
 function renderModules() {
     currentView = 'modules';
-    const tradeCfg = TRADE_CONFIGS[currentTrade] || TRADE_CONFIGS.es;
+    const tradeCfg = TRADE_CONFIGS[currentTrade] || TRADE_CONFIGS.copa;
     const modeNoteText = currentTestMode === 'chapter'
         ? 'प्रकरणनिहाय ऑनलाइन परीक्षा • ४५ मिनिटे • ऑनलाइन परीक्षा नियम लागू'
         : 'संपूर्ण प्रश्नसंच भागनिहाय परीक्षा • ४५ मिनिटे • ऑनलाइन परीक्षा नियम लागू';
@@ -1462,7 +1468,7 @@ function renderResultScreen(score, total) {
                     <button class="btn btn-primary" onclick="renderModules()">
                         <span>📚</span> सर्व मॉड्यूल्स पहा (All Modules)
                     </button>
-                    <button class="btn btn-secondary" onclick="startTest(currentModuleKey, currentPartIndex, currentTestModeSnapshot)"><span>🔄</span> ही चाचणी पुन्हा द्या (Retake)</button>
+                    <button class="btn btn-secondary" onclick="retakeTest()"><span>🔄</span> ही चाचणी पुन्हा द्या (Retake)</button>
                 </div>
             </div>
 
@@ -1679,7 +1685,7 @@ function downloadResultPDF() {
                     ITItest Assessment Result / निकाल पत्रक
                 </div>
                 <div style="font-size: 13px; font-weight: 600; color: #475569; margin-top: 2px;">
-                    ${escapeHtml((TRADE_CONFIGS[currentTrade] || TRADE_CONFIGS.es).labelEn)} — ${(TRADE_CONFIGS[currentTrade] || TRADE_CONFIGS.es).labelMr}
+                    ${escapeHtml((TRADE_CONFIGS[currentTrade] || TRADE_CONFIGS.copa).labelEn)} — ${(TRADE_CONFIGS[currentTrade] || TRADE_CONFIGS.copa).labelMr}
                 </div>
             </div>
 
@@ -2049,6 +2055,11 @@ function closeHistoryModal() {
     if (overlay) overlay.classList.add('hidden');
 }
 
+function syncVersionBadges() {
+    const footerBadge = document.getElementById('footer-version-badge');
+    if (footerBadge) footerBadge.textContent = `App Version v${APP_VERSION}`;
+}
+
 function promptInstructorReset() {
     openConfirmModal({
         icon: '🔐',
@@ -2303,3 +2314,10 @@ window.resumeProctoredTest = resumeProctoredTest;
 window.openHistoryModal = openHistoryModal;
 window.closeHistoryModal = closeHistoryModal;
 window.promptInstructorReset = promptInstructorReset;
+
+function retakeTest() {
+    if (!currentModuleKey) return;
+    requestAppFullscreen();
+    startTest(currentModuleKey, currentPartIndex, currentTestModeSnapshot);
+}
+window.retakeTest = retakeTest;

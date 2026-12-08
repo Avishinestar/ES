@@ -1,8 +1,8 @@
 {
   "id": "ititest-iti",
-  "name": "ITItest - ITI Employability Skills & COPA Trade",
+  "name": "ITItest - ITI COPA Trade & Employability Skills",
   "short_name": "ITItest",
-  "description": "ITItest - ITI Employability Skills & COPA Trade | मराठी & English Bilingual Online Exam System",
+  "description": "ITItest - ITI COPA Trade & Employability Skills | मराठी & English Bilingual Online Exam System",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
