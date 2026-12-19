@@ -24,7 +24,9 @@ html {
     text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
-    overflow-x: hidden;
+    overflow-x: clip;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(129, 140, 248, 0.45) rgba(15, 23, 42, 0.6);
 }
 
 body {
@@ -35,24 +37,45 @@ body {
     min-height: -webkit-fill-available;
     display: flex;
     flex-direction: column;
-    overflow-x: hidden;
+    overflow-x: clip;
     position: relative;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Custom Thin Scrollbars */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(15, 23, 42, 0.6);
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(129, 140, 248, 0.45);
+    border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(129, 140, 248, 0.75);
 }
 
 /* Dynamic Background */
 .background-glob {
-    position: absolute;
+    position: fixed;
     width: 600px;
     height: 600px;
     background: radial-gradient(circle, var(--primary) 0%, transparent 70%);
     top: -200px;
     left: -200px;
-    opacity: 0.35;
+    opacity: 0.32;
     filter: blur(80px);
     z-index: -1;
-    animation: float 10s ease-in-out infinite alternate;
+    pointer-events: none;
+    will-change: transform;
 }
 
 .glob-2 {
@@ -251,18 +274,18 @@ header {
 }
 
 .module-card {
-    background: var(--surface);
-    backdrop-filter: var(--glass);
+    background: rgba(30, 41, 59, 0.86);
     border: 1px solid var(--border);
     border-radius: 1.25rem;
     padding: 1.75rem;
     cursor: pointer;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
     position: relative;
     overflow: hidden;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    contain: layout style paint;
 }
 
 .module-card::before {
@@ -886,6 +909,8 @@ footer {
     max-width: 480px;
     max-height: 92vh;
     overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
     position: relative;
     box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5), 0 0 35px rgba(99, 102, 241, 0.2);
     backdrop-filter: var(--glass);
@@ -1877,6 +1902,8 @@ body.exam-lock-active .pwa-install-pill-btn {
 
 .history-list-container {
     overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
     max-height: 52vh;
     display: flex;
     flex-direction: column;
@@ -2055,6 +2082,131 @@ body.exam-lock-active .pwa-install-pill-btn {
     cursor: pointer;
 }
 
+/* Group Test Header Bar & Tickable Cards */
+.group-test-bar {
+    position: sticky;
+    top: 0.75rem;
+    z-index: 40;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.9rem;
+    flex-wrap: wrap;
+    margin: 0 auto 1.5rem;
+    padding: 0.85rem 1.15rem;
+    max-width: 980px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(99, 102, 241, 0.48);
+    border-radius: 1.15rem;
+    backdrop-filter: var(--glass);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+}
+
+.group-test-bar.hidden {
+    display: none;
+}
+
+.group-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.group-select-all-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #e2e8f0;
+    cursor: pointer;
+    padding: 0.35rem 0.75rem;
+    border-radius: 0.75rem;
+    background: rgba(99, 102, 241, 0.16);
+    border: 1px solid rgba(129, 140, 248, 0.35);
+}
+
+.group-select-all-label input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--primary);
+    cursor: pointer;
+}
+
+.group-selection-stats {
+    font-size: 0.86rem;
+    color: var(--text-sub);
+}
+
+.group-selection-stats strong {
+    color: #a5b4fc;
+}
+
+.group-bar-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.group-clear-btn {
+    padding: 0.55rem 0.95rem;
+    font-size: 0.86rem;
+}
+
+.group-start-btn {
+    padding: 0.6rem 1.2rem;
+    font-size: 0.9rem;
+}
+
+.group-start-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+.group-selectable-card {
+    transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+
+.group-selectable-card.group-selected {
+    border-color: rgba(99, 102, 241, 0.85);
+    background: linear-gradient(145deg, rgba(99, 102, 241, 0.22), rgba(15, 23, 42, 0.85));
+    box-shadow: 0 8px 24px rgba(99, 102, 241, 0.22);
+}
+
+.group-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.group-card-title-wrap {
+    flex: 1;
+}
+
+.group-checkbox-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    margin-top: 2px;
+    cursor: pointer;
+}
+
+.group-card-checkbox {
+    width: 22px;
+    height: 22px;
+    accent-color: var(--primary);
+    cursor: pointer;
+}
+
 /* Footer Version Badge */
 .app-version-pill {
     display: inline-flex;
@@ -2073,6 +2225,37 @@ body.exam-lock-active .pwa-install-pill-btn {
     margin-top: 0.65rem;
     display: flex;
     justify-content: center;
+}
+
+/* Floating Back-to-Top Button */
+.scroll-top-btn {
+    position: fixed;
+    right: 1.25rem;
+    bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 1px solid rgba(129, 140, 248, 0.55);
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.92), rgba(168, 85, 247, 0.92));
+    color: #ffffff;
+    font-size: 1.2rem;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+    z-index: 950;
+    transition: transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+}
+
+.scroll-top-btn:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 30px rgba(99, 102, 241, 0.45);
+}
+
+.scroll-top-btn:active {
+    transform: scale(0.94);
 }
 
 /* Print Stylesheet */

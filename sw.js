@@ -1,5 +1,5 @@
 // Service Worker for ITItest PWA
-const CACHE_NAME = 'ititest-v1.1.5';
+const CACHE_NAME = 'ititest-v1.1.7';
 const STATIC_ASSETS = [
   './',
   './index.html',

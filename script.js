@@ -4,8 +4,10 @@
 let allModules = {};
 let modulesMeta = {};
 let currentTrade = 'copa'; // 'copa' | 'es'
-let currentTestMode = 'part'; // 'part' | 'chapter'
+let currentTestMode = 'part'; // 'part' | 'chapter' | 'group'
 let currentTestModeSnapshot = 'part';
+let selectedGroupModules = new Set();
+let currentGroupModules = [];
 let tradeDataCache = {}; // { es: { modules, meta }, copa: { modules, meta } }
 let currentModuleKey = null;
 let currentPartIndex = 0;
@@ -57,7 +59,7 @@ let currentTrainee = {
 };
 let pendingTestConfig = null;
 
-const APP_VERSION = '1.1.5';
+const APP_VERSION = '1.1.7';
 const PWA_INSTALLED_KEY = 'pwa_installed';
 const PWA_INSTALLED_VERSION_KEY = 'pwa_installed_version';
 const QUESTIONS_PER_TEST = 25;
@@ -263,7 +265,7 @@ function continuePendingTestAfterPwa() {
     const next = pendingTestAfterPwa;
     pendingTestAfterPwa = null;
     if (next) {
-        openTraineeModalDirect(next.moduleKey, next.partIndex, next.titleMr, next.titleEn, next.mode);
+        openTraineeModalDirect(next.moduleKey, next.partIndex, next.titleMr, next.titleEn, next.mode, next.groupModules);
     }
 }
 
@@ -589,9 +591,9 @@ function shuffleArray(arr) {
     return copy;
 }
 
-// Test Mode Switcher (Chapter-Wise Exam vs Part-Wise Bank)
+// Test Mode Switcher (Part-Wise, Chapter-Wise Exam, Group Test)
 function setTestMode(mode) {
-    if (mode !== 'chapter' && mode !== 'part') return;
+    if (mode !== 'chapter' && mode !== 'part' && mode !== 'group') return;
     if (currentView === 'test') {
         showExamToast('🚫 चाचणी सुरू असताना प्रकार बदलता येत नाही (Cannot switch mode during test)');
         return;
@@ -620,6 +622,9 @@ async function setTrade(tradeKey) {
         return;
     }
 
+    if (currentTrade !== tradeKey) {
+        selectedGroupModules.clear();
+    }
     currentTrade = tradeKey;
     document.querySelectorAll('.trade-pill[data-trade]').forEach(btn => {
         const isActive = btn.getAttribute('data-trade') === tradeKey;
@@ -675,12 +680,128 @@ function setLanguage(lang) {
 }
 
 // Module Rendering
+function getModeHelperText(mode) {
+    if (mode === 'chapter') {
+        return 'प्रकरणनिहाय ऑनलाइन परीक्षा • ४५ मिनिटे • ऑनलाइन परीक्षा नियम लागू';
+    }
+    if (mode === 'group') {
+        return 'गट परीक्षा: आवडत्या चाचण्या टिक करून निवडा • २५ यादृच्छिक प्रश्न • ४५ मिनिटे • प्रकरणनिहाय नियम व निकाल लागू';
+    }
+    return 'संपूर्ण प्रश्नसंच भागनिहाय परीक्षा • ४५ मिनिटे • ऑनलाइन परीक्षा नियम लागू';
+}
+
+function getGroupTestTitles(groupKeys) {
+    const count = groupKeys.length;
+    if (count === 1) {
+        const k = groupKeys[0];
+        const pool = allModules[k] || [];
+        const firstQ = pool[0] || {};
+        const mr = (modulesMeta[k] && modulesMeta[k].name_mr) || firstQ.module_mr || k;
+        return {
+            titleMr: `${mr} (Group Test)`,
+            titleEn: `${k} (Group Test)`
+        };
+    }
+    return {
+        titleMr: `गट परीक्षा (${count} निवडलेली प्रकरणे / Group Test)`,
+        titleEn: `Group Test (${count} Selected Tests)`
+    };
+}
+
+function updateGroupTestBar() {
+    const bar = document.getElementById('group-test-bar');
+    if (!bar) return;
+
+    if (currentTestMode !== 'group') {
+        bar.classList.add('hidden');
+        bar.innerHTML = '';
+        return;
+    }
+
+    const allKeys = Object.keys(allModules);
+    // Prune stale selections not in current trade
+    for (const k of Array.from(selectedGroupModules)) {
+        if (!allModules[k]) selectedGroupModules.delete(k);
+    }
+
+    const selectedKeys = allKeys.filter(k => selectedGroupModules.has(k));
+    const totalPoolQuestions = selectedKeys.reduce((sum, k) => sum + ((allModules[k] || []).length), 0);
+    const examQuestionCount = Math.min(QUESTIONS_PER_TEST, totalPoolQuestions);
+    const allSelected = allKeys.length > 0 && selectedKeys.length === allKeys.length;
+
+    bar.classList.remove('hidden');
+    bar.innerHTML = `
+        <div class="group-bar-left">
+            <label class="group-select-all-label" for="group-select-all-cb">
+                <input type="checkbox" id="group-select-all-cb" ${allSelected ? 'checked' : ''} onchange="toggleSelectAllGroupTests(this.checked)">
+                <span>सर्व चाचण्या निवडा (Select All Tests)</span>
+            </label>
+            <span class="group-selection-stats">
+                निवडलेले (Selected): <strong>${selectedKeys.length} / ${allKeys.length}</strong>
+                • उपलब्ध प्रश्न (Pool): <strong>${totalPoolQuestions}</strong>
+                ${selectedKeys.length > 0 ? `• परीक्षा (Exam): <strong>${examQuestionCount} Qs</strong>` : ''}
+            </span>
+        </div>
+        <div class="group-bar-actions">
+            ${selectedKeys.length > 0 ? `<button type="button" class="btn btn-secondary group-clear-btn" onclick="toggleSelectAllGroupTests(false)">निवड पुसा (Clear)</button>` : ''}
+            <button type="button" id="start-group-test-btn" class="btn btn-primary group-start-btn" onclick="startGroupTest()" ${selectedKeys.length === 0 ? 'disabled' : ''}>
+                🚀 गट परीक्षा सुरू करा (Start Group Test${selectedKeys.length > 0 ? ` - ${examQuestionCount} Qs` : ''})
+            </button>
+        </div>
+    `;
+}
+
+function syncGroupCardSelectionUI(card, isSelected) {
+    if (!card) return;
+    card.classList.toggle('group-selected', isSelected);
+    const cb = card.querySelector('.group-card-checkbox');
+    if (cb) cb.checked = isSelected;
+    const tag = card.querySelector('.module-meta-row .module-badge-tag');
+    if (tag) tag.textContent = isSelected ? '✅ निवडलेले (Selected)' : 'टिक करा (Tick)';
+}
+
+function toggleGroupModuleSelection(modKey) {
+    if (!allModules[modKey]) return;
+    if (selectedGroupModules.has(modKey)) {
+        selectedGroupModules.delete(modKey);
+    } else {
+        selectedGroupModules.add(modKey);
+    }
+
+    const card = document.querySelector(`.module-card[data-group-key="${CSS.escape(modKey)}"]`);
+    syncGroupCardSelectionUI(card, selectedGroupModules.has(modKey));
+    updateGroupTestBar();
+}
+
+function toggleSelectAllGroupTests(selectAll) {
+    const allKeys = Object.keys(allModules);
+    if (selectAll) {
+        allKeys.forEach(k => selectedGroupModules.add(k));
+    } else {
+        selectedGroupModules.clear();
+    }
+
+    document.querySelectorAll('.module-card[data-group-key]').forEach(card => {
+        const key = card.getAttribute('data-group-key');
+        syncGroupCardSelectionUI(card, selectedGroupModules.has(key));
+    });
+    updateGroupTestBar();
+}
+
+function startGroupTest() {
+    const selectedKeys = Object.keys(allModules).filter(k => selectedGroupModules.has(k));
+    if (selectedKeys.length === 0) {
+        showExamToast('कृपया गट परीक्षेसाठी किमान १ चाचणी निवडा (Please select at least 1 test)');
+        return;
+    }
+    const { titleMr, titleEn } = getGroupTestTitles(selectedKeys);
+    promptTraineeModal('__group__', 0, titleMr, titleEn, 'group', selectedKeys);
+}
+
 function renderModules() {
     currentView = 'modules';
     const tradeCfg = TRADE_CONFIGS[currentTrade] || TRADE_CONFIGS.copa;
-    const modeNoteText = currentTestMode === 'chapter'
-        ? 'प्रकरणनिहाय ऑनलाइन परीक्षा • ४५ मिनिटे • ऑनलाइन परीक्षा नियम लागू'
-        : 'संपूर्ण प्रश्नसंच भागनिहाय परीक्षा • ४५ मिनिटे • ऑनलाइन परीक्षा नियम लागू';
+    const modeNoteText = getModeHelperText(currentTestMode);
 
     const selectionSec = document.getElementById('module-selection');
     if (!selectionSec) {
@@ -693,10 +814,12 @@ function renderModules() {
                         <div class="lang-pill-group">
                             <button class="lang-pill mode-pill ${currentTestMode === 'part' ? 'active' : ''}" data-mode="part" onclick="setTestMode('part')">📚 भागनिहाय परीक्षा (Part-Wise Tests)</button>
                             <button class="lang-pill mode-pill ${currentTestMode === 'chapter' ? 'active' : ''}" data-mode="chapter" onclick="setTestMode('chapter')">🎯 प्रकरणनिहाय परीक्षा (Chapter-Wise Exam)</button>
+                            <button class="lang-pill mode-pill ${currentTestMode === 'group' ? 'active' : ''}" data-mode="group" onclick="setTestMode('group')">🧩 गट परीक्षा (Group Test)</button>
                         </div>
                         <p id="mode-helper-note" class="mode-note">${modeNoteText}</p>
                     </div>
                 </div>
+                <div id="group-test-bar" class="group-test-bar hidden"></div>
                 <div id="module-grid" class="grid-layout"></div>
             </section>
         `;
@@ -710,6 +833,8 @@ function renderModules() {
         });
     }
     
+    updateGroupTestBar();
+
     const grid = document.getElementById('module-grid');
     if (!grid) return;
     grid.innerHTML = '';
@@ -723,7 +848,9 @@ function renderModules() {
         const modTitleMr = (modulesMeta[modKey] && modulesMeta[modKey].name_mr) || firstQ.module_mr || modKey;
         const modTitleEn = modKey;
 
-        if (currentTestMode === 'chapter') {
+        if (currentTestMode === 'group') {
+            createGroupSelectableCard(modKey, modTitleMr, modTitleEn, questionCount);
+        } else if (currentTestMode === 'chapter') {
             const examCount = Math.min(questionCount, QUESTIONS_PER_TEST);
             const chapterBadge = questionCount > QUESTIONS_PER_TEST
                 ? `प्रकरण परीक्षा (${examCount}/${questionCount} Qs)`
@@ -786,6 +913,53 @@ function renderModules() {
     }
 }
 
+function createGroupSelectableCard(moduleKey, titleMr, titleEn, count) {
+    const grid = document.getElementById('module-grid');
+    const card = document.createElement('div');
+    const isSelected = selectedGroupModules.has(moduleKey);
+    card.className = `module-card group-selectable-card ${isSelected ? 'group-selected' : ''}`;
+    card.setAttribute('data-group-key', moduleKey);
+
+    const safeMr = escapeHtml(titleMr);
+    const safeEn = escapeHtml(titleEn);
+    let titleHtml = '';
+    if (displayLanguage === 'mr') {
+        titleHtml = `<div class="module-title-mr">${safeMr}</div>`;
+    } else if (displayLanguage === 'en') {
+        titleHtml = `<div class="module-title-mr" style="font-family:'Outfit', sans-serif;">${safeEn}</div>`;
+    } else {
+        titleHtml = `
+            <div class="module-title-mr">${safeMr}</div>
+            <div class="module-title-en">${safeEn}</div>
+        `;
+    }
+
+    card.innerHTML = `
+        <div class="group-card-top">
+            <div class="group-card-title-wrap">${titleHtml}</div>
+            <label class="group-checkbox-wrap" title="चाचणी निवडा / Select test">
+                <input type="checkbox" class="group-card-checkbox" ${isSelected ? 'checked' : ''} aria-label="Select ${safeEn}">
+                <span class="group-checkbox-visual"></span>
+            </label>
+        </div>
+        <div class="module-meta-row">
+            <span class="module-count-badge">📝 ${count} प्रश्न (Pool)</span>
+            <span class="module-badge-tag">${isSelected ? '✅ निवडलेले (Selected)' : 'टिक करा (Tick)'}</span>
+        </div>
+    `;
+
+    const cb = card.querySelector('.group-card-checkbox');
+    if (cb) {
+        cb.addEventListener('click', (e) => e.stopPropagation());
+        cb.addEventListener('change', () => toggleGroupModuleSelection(moduleKey));
+    }
+    card.addEventListener('click', (e) => {
+        if (e.target && e.target.closest('.group-checkbox-wrap')) return;
+        toggleGroupModuleSelection(moduleKey);
+    });
+    grid.appendChild(card);
+}
+
 function createModuleCard(moduleKey, partIndex, titleMr, titleEn, count, partLabel, onClickHandler, mode = currentTestMode) {
     const grid = document.getElementById('module-grid');
     const card = document.createElement('div');
@@ -821,35 +995,35 @@ function createModuleCard(moduleKey, partIndex, titleMr, titleEn, count, partLab
 }
 
 // Trainee Modal Management with Install & Version Check on Test Selection
-async function promptTraineeModal(moduleKey, partIndex = 0, titleMr = '', titleEn = '', mode = currentTestMode) {
+async function promptTraineeModal(moduleKey, partIndex = 0, titleMr = '', titleEn = '', mode = currentTestMode, groupModules = null) {
     // Check installed status & live latest version when user selects a test
     await Promise.all([fetchLatestAppVersion(), detectBrowserInstalledApps()]);
 
     if (isLatestVersionInstalled()) {
         // Already installed and up-to-date -> ignore install/update prompt
-        openTraineeModalDirect(moduleKey, partIndex, titleMr, titleEn, mode);
+        openTraineeModalDirect(moduleKey, partIndex, titleMr, titleEn, mode, groupModules);
         return;
     }
 
     if (isAppInstalledOrStandalone()) {
         // Installed, but older version or waiting SW detected
         if (!sessionStorage.getItem('pwa_update_dismissed')) {
-            pendingTestAfterPwa = { moduleKey, partIndex, titleMr, titleEn, mode };
+            pendingTestAfterPwa = { moduleKey, partIndex, titleMr, titleEn, mode, groupModules };
             openPwaInstallPrompt('update');
             return;
         }
     } else if (!sessionStorage.getItem('pwa_prompt_dismissed')) {
         // Running via web link and not installed yet -> ask user to install app on selecting test
-        pendingTestAfterPwa = { moduleKey, partIndex, titleMr, titleEn, mode };
+        pendingTestAfterPwa = { moduleKey, partIndex, titleMr, titleEn, mode, groupModules };
         openPwaInstallPrompt('install');
         return;
     }
 
-    openTraineeModalDirect(moduleKey, partIndex, titleMr, titleEn, mode);
+    openTraineeModalDirect(moduleKey, partIndex, titleMr, titleEn, mode, groupModules);
 }
 
-function openTraineeModalDirect(moduleKey, partIndex = 0, titleMr = '', titleEn = '', mode = currentTestMode) {
-    pendingTestConfig = { moduleKey, partIndex, titleMr, titleEn, mode };
+function openTraineeModalDirect(moduleKey, partIndex = 0, titleMr = '', titleEn = '', mode = currentTestMode, groupModules = null) {
+    pendingTestConfig = { moduleKey, partIndex, titleMr, titleEn, mode, groupModules };
     
     const overlay = document.getElementById('trainee-modal-overlay');
     const infoEl = document.getElementById('modal-test-info');
@@ -984,29 +1158,39 @@ function handleTraineeSubmit(event) {
                 overlay.classList.add('hidden');
                 gsap.set([overlay, modalCard], { clearProps: 'all' });
                 if (config) {
-                    startTest(config.moduleKey, config.partIndex, config.mode || currentTestMode);
+                    startTest(config.moduleKey, config.partIndex, config.mode || currentTestMode, config.groupModules);
                 }
             }
         });
     } else {
         if (overlay) overlay.classList.add('hidden');
         if (config) {
-            startTest(config.moduleKey, config.partIndex, config.mode || currentTestMode);
+            startTest(config.moduleKey, config.partIndex, config.mode || currentTestMode, config.groupModules);
         }
     }
 }
 
 // Start Test
-function startTest(moduleKey, partIndex = 0, mode = currentTestMode) {
+function startTest(moduleKey, partIndex = 0, mode = currentTestMode, groupModules = null) {
     currentView = 'test';
     currentModuleKey = moduleKey;
     currentPartIndex = partIndex;
     currentTestModeSnapshot = mode;
-    const pool = allModules[moduleKey];
 
-    if (mode === 'chapter') {
+    if (mode === 'group') {
+        const keys = Array.isArray(groupModules) && groupModules.length > 0
+            ? groupModules
+            : currentGroupModules;
+        currentGroupModules = [...keys];
+        const combinedPool = currentGroupModules.flatMap(k => allModules[k] || []);
+        currentQuestions = shuffleArray(combinedPool).slice(0, Math.min(QUESTIONS_PER_TEST, combinedPool.length));
+    } else if (mode === 'chapter') {
+        const pool = allModules[moduleKey] || [];
+        currentGroupModules = [];
         currentQuestions = shuffleArray(pool).slice(0, Math.min(QUESTIONS_PER_TEST, pool.length));
     } else {
+        const pool = allModules[moduleKey] || [];
+        currentGroupModules = [];
         const startIndex = partIndex * QUESTIONS_PER_TEST;
         const endIndex = Math.min(startIndex + QUESTIONS_PER_TEST, pool.length);
         const selectedQuestions = pool.slice(startIndex, endIndex);
@@ -1025,8 +1209,15 @@ function startTest(moduleKey, partIndex = 0, mode = currentTestMode) {
     enableExamSecurity();
 }
 
+function getActiveTestDisplayTitle() {
+    if (currentTestModeSnapshot === 'group') {
+        return getGroupTestTitles(currentGroupModules).titleMr;
+    }
+    return (modulesMeta[currentModuleKey] && modulesMeta[currentModuleKey].name_mr) || currentModuleKey;
+}
+
 function renderTestInterface() {
-    const modTitleMr = (modulesMeta[currentModuleKey] && modulesMeta[currentModuleKey].name_mr) || currentModuleKey;
+    const modTitleMr = getActiveTestDisplayTitle();
 
     mainContainer.innerHTML = `
         <div class="test-container">
@@ -1206,10 +1397,20 @@ function selectAnswer(qIndex, optionIndex) {
     }
 }
 
+function scrollQuestionIntoView() {
+    const qArea = document.getElementById('question-area');
+    if (!qArea) return;
+    const rect = qArea.getBoundingClientRect();
+    if (rect.top < 12 || rect.top > window.innerHeight * 0.45) {
+        qArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+
 function nextQuestion() {
     if (currentQuestionIndex < currentQuestions.length - 1) {
         currentQuestionIndex++;
         showQuestion(currentQuestionIndex, true);
+        scrollQuestionIntoView();
     }
 }
 
@@ -1217,6 +1418,7 @@ function prevQuestion() {
     if (currentQuestionIndex > 0) {
         currentQuestionIndex--;
         showQuestion(currentQuestionIndex, true);
+        scrollQuestionIntoView();
     }
 }
 
@@ -1287,11 +1489,14 @@ function submitTest(autoReason = null) {
 
     const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
     const passed = percentage >= PASSING_PERCENTAGE;
+    const groupTitleMr = currentTestModeSnapshot === 'group' ? getGroupTestTitles(currentGroupModules).titleMr : null;
     saveHistoryRecord({
         tradeCategory: currentTrade,
         testMode: currentTestModeSnapshot,
         moduleKey: currentModuleKey,
         partIndex: currentPartIndex,
+        groupModules: currentTestModeSnapshot === 'group' ? [...currentGroupModules] : null,
+        groupTitleMr,
         traineeName: currentTrainee.name,
         trade: currentTrainee.trade,
         iti: currentTrainee.iti,
@@ -1308,14 +1513,18 @@ function submitTest(autoReason = null) {
     renderResultScreen(score, total);
 }
 
+function getActiveTestPartSuffix() {
+    if (currentTestModeSnapshot === 'chapter') return ' (Chapter Exam)';
+    if (currentTestModeSnapshot === 'group') return '';
+    return currentPartIndex > 0 ? ` (Part ${currentPartIndex + 1})` : '';
+}
+
 function renderResultScreen(score, total) {
     const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
     const passed = percentage >= PASSING_PERCENTAGE;
     const optLetters = ['A', 'B', 'C', 'D'];
-    const modTitleMr = (modulesMeta[currentModuleKey] && modulesMeta[currentModuleKey].name_mr) || currentModuleKey;
-    const partSuffix = currentTestModeSnapshot === 'chapter'
-        ? ' (Chapter Exam)'
-        : (currentPartIndex > 0 ? ` (Part ${currentPartIndex + 1})` : '');
+    const modTitleMr = getActiveTestDisplayTitle();
+    const partSuffix = getActiveTestPartSuffix();
     let autoSubmitBannerHtml = '';
     if (lastAutoSubmitReason === 'violations') {
         autoSubmitBannerHtml = `<div class="auto-submit-banner">🚨 ३ वेळा परीक्षा नियम भंग (टॅब बदल / फुलस्क्रीन बाहेर) झाल्यामुळे चाचणी आपोआप सबमिट झाली आहे. (Auto-submitted after ${MAX_VIOLATIONS} proctoring violations.)</div>`;
@@ -1477,6 +1686,7 @@ function renderResultScreen(score, total) {
     `;
 
     animateResultScreen(score, total, percentage, passed);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 // GSAP Animated Result Screen
@@ -1596,10 +1806,8 @@ function downloadResultPDF() {
     const passed = percentage >= PASSING_PERCENTAGE;
     const score = lastCompletedReview.score;
     const total = lastCompletedReview.total;
-    const modTitleMr = (modulesMeta[currentModuleKey] && modulesMeta[currentModuleKey].name_mr) || currentModuleKey;
-    const partSuffix = currentTestModeSnapshot === 'chapter'
-        ? ' (Chapter Exam)'
-        : (currentPartIndex > 0 ? ` (Part ${currentPartIndex + 1})` : '');
+    const modTitleMr = getActiveTestDisplayTitle();
+    const partSuffix = getActiveTestPartSuffix();
     const optLetters = ['A', 'B', 'C', 'D'];
     const now = new Date();
     const formattedDate = now.toLocaleDateString('en-GB') + ' ' + now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
@@ -1773,7 +1981,7 @@ function downloadResultPDF() {
     if (headerEl) headerEl.style.display = 'none';
     if (mainContainer) mainContainer.style.display = 'none';
     if (footerEl) footerEl.style.display = 'none';
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 
     document.body.appendChild(pdfContainer);
 
@@ -1802,7 +2010,7 @@ function downloadResultPDF() {
         if (headerEl) headerEl.style.display = originalHeaderDisplay;
         if (mainContainer) mainContainer.style.display = originalMainDisplay;
         if (footerEl) footerEl.style.display = originalFooterDisplay;
-        window.scrollTo(0, originalScrollY);
+        window.scrollTo({ top: originalScrollY, left: 0, behavior: 'instant' });
         if (btn) {
             btn.disabled = false;
             btn.innerHTML = `<span>📥</span> निकाल PDF डाउनलोड करा (Download PDF)`;
@@ -1828,6 +2036,9 @@ function downloadResultPDF() {
 // Attempt Limits & Local History Storage
 // ==========================================
 function getTestId(moduleKey, partIndex = 0, mode = currentTestMode) {
+    if (mode === 'group') {
+        return `${currentTrade}::group::${currentGroupModules.length}::${currentGroupModules.join('|')}`;
+    }
     return `${currentTrade}::${mode}::${moduleKey}::part_${partIndex}`;
 }
 
@@ -2020,11 +2231,17 @@ function openHistoryModal() {
         container.innerHTML = history.map((item) => {
             const tKey = item.tradeCategory || 'es';
             const metaForTrade = (tradeDataCache[tKey] && tradeDataCache[tKey].meta) || modulesMeta;
-            const modMr = (metaForTrade[item.moduleKey] && metaForTrade[item.moduleKey].name_mr) || item.moduleKey;
             const tradeLabel = tKey === 'copa' ? 'COPA' : 'ES';
-            const partText = item.testMode === 'chapter'
-                ? ' (Chapter Exam)'
-                : (item.partIndex > 0 ? ` (Part ${item.partIndex + 1})` : '');
+            let modTitle = '';
+            if (item.testMode === 'group') {
+                modTitle = item.groupTitleMr || `गट परीक्षा (${(item.groupModules && item.groupModules.length) || 0} प्रकरणे / Group Test)`;
+            } else {
+                const modMr = (metaForTrade[item.moduleKey] && metaForTrade[item.moduleKey].name_mr) || item.moduleKey;
+                const partText = item.testMode === 'chapter'
+                    ? ' (Chapter Exam)'
+                    : (item.partIndex > 0 ? ` (Part ${item.partIndex + 1})` : '');
+                modTitle = modMr + partText;
+            }
             const dateStr = item.timestamp ? new Date(item.timestamp).toLocaleString('en-IN') : '-';
             const reasonNote = item.autoSubmitReason === 'violations'
                 ? ' • 🚨 Auto-submitted (Violations)'
@@ -2033,7 +2250,7 @@ function openHistoryModal() {
             return `
                 <div class="history-item ${item.passed ? 'pass-item' : 'fail-item'}">
                     <div class="history-item-top">
-                        <div class="history-item-title">[${tradeLabel}] ${escapeHtml(modMr + partText)}</div>
+                        <div class="history-item-title">[${tradeLabel}] ${escapeHtml(modTitle)}</div>
                         <span class="${item.passed ? 'result-badge-pass' : 'result-badge-fail'}" style="font-size:0.78rem; padding:0.15rem 0.55rem;">
                             ${item.passed ? 'PASS' : 'FAIL'} (${item.percentage}%)
                         </span>
@@ -2308,6 +2525,9 @@ window.addEventListener('beforeunload', (e) => {
 // Expose new handlers globally for inline HTML onclick
 window.setTrade = setTrade;
 window.setTestMode = setTestMode;
+window.toggleSelectAllGroupTests = toggleSelectAllGroupTests;
+window.toggleGroupModuleSelection = toggleGroupModuleSelection;
+window.startGroupTest = startGroupTest;
 window.requestSubmitConfirmation = requestSubmitConfirmation;
 window.requestExitConfirmation = requestExitConfirmation;
 window.resumeProctoredTest = resumeProctoredTest;
@@ -2315,9 +2535,22 @@ window.openHistoryModal = openHistoryModal;
 window.closeHistoryModal = closeHistoryModal;
 window.promptInstructorReset = promptInstructorReset;
 
+function scrollToTop() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function updateScrollTopButton() {
+    const btn = document.getElementById('scroll-top-btn');
+    if (!btn) return;
+    btn.classList.toggle('hidden', window.scrollY < 280);
+}
+
+window.addEventListener('scroll', updateScrollTopButton, { passive: true });
+window.scrollToTop = scrollToTop;
+
 function retakeTest() {
-    if (!currentModuleKey) return;
+    if (!currentModuleKey && currentTestModeSnapshot !== 'group') return;
     requestAppFullscreen();
-    startTest(currentModuleKey, currentPartIndex, currentTestModeSnapshot);
+    startTest(currentModuleKey, currentPartIndex, currentTestModeSnapshot, currentGroupModules);
 }
 window.retakeTest = retakeTest;

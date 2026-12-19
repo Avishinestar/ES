@@ -77,10 +77,12 @@
                     <div class="lang-pill-group">
                         <button class="lang-pill mode-pill active" data-mode="part" onclick="setTestMode('part')">📚 भागनिहाय परीक्षा (Part-Wise Tests)</button>
                         <button class="lang-pill mode-pill" data-mode="chapter" onclick="setTestMode('chapter')">🎯 प्रकरणनिहाय परीक्षा (Chapter-Wise Exam)</button>
+                        <button class="lang-pill mode-pill" data-mode="group" onclick="setTestMode('group')">🧩 गट परीक्षा (Group Test)</button>
                     </div>
                     <p id="mode-helper-note" class="mode-note">संपूर्ण प्रश्नसंच भागनिहाय परीक्षा • ४५ मिनिटे • ऑनलाइन परीक्षा नियम लागू</p>
                 </div>
             </div>
+            <div id="group-test-bar" class="group-test-bar hidden"></div>
             <div id="module-grid" class="grid-layout">
                 <!-- Modules will be injected here by JS -->
                 <div class="loading-spinner">मॉड्यूल लोड होत आहेत... Loading Modules...</div>
@@ -271,6 +273,9 @@
     <!-- Non-blocking Exam Toast -->
     <div id="exam-toast" class="exam-toast hidden" role="status" aria-live="polite"></div>
 
+    <!-- Floating Back-to-Top Button -->
+    <button id="scroll-top-btn" class="scroll-top-btn hidden" onclick="scrollToTop()" aria-label="Scroll to top" title="वर जा / Back to Top">⬆</button>
+
     <footer>
         <div class="credits">
             <p style="font-weight: 700; letter-spacing: 1px; color: var(--primary-light);">- Developed By -</p>
@@ -279,7 +284,7 @@
             <p class="names" style="color: var(--text-muted); font-weight: 700; margin: 0.15rem auto;">GITI LOHARA DIST. DHARASHIV.</p>
             <p class="trainee-note">ITI प्रशिक्षणार्थींसाठी द्विभाषिक प्रश्नसंच (Bilingual Question Bank for ITI Trainees)</p>
             <div class="footer-version-wrap">
-                <span id="footer-version-badge" class="app-version-pill">v1.1.5</span>
+                <span id="footer-version-badge" class="app-version-pill">v1.1.7</span>
             </div>
         </div>
     </footer>
